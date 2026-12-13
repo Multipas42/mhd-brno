@@ -45,7 +45,9 @@ object Prijezdy {
      * Pro zastávku [uzel] a linku [linka] spočítá po směrech: které vozy k zastávce jedou (za kolik minut,
      * se zpožděním, kolik zastávek daleko) a další odjezdy podle jízdního řádu.
      */
-    fun spocti(jr: JizdniRad, uzel: Int, linka: String, vozy: Collection<Vuz>, ted: ZonedDateTime): List<Smer> {
+    fun spocti(
+        jr: JizdniRad, uzel: Int, linka: String, vozy: Collection<Vuz>, ted: ZonedDateTime, maxOdjezdu: Int = 4,
+    ): List<Smer> {
         val li = jr.linkyPodleNazvu[linka]?.toSet() ?: return emptyList()
         val dnes = ted.toLocalDate()
         val jedeDnes = BooleanArray(jr.sluzby.size) { jr.sluzby[it].jede(dnes) }
@@ -153,7 +155,7 @@ object Prijezdy {
 
             val odjezdy = skupina.flatMap { (ti, k) ->
                 instance.getValue(ti).filter { it !in pouzite }.map { Odjezd(it.base + jr.profily[it.profil].off[k], ti) }
-            }.filter { it.cas >= m - 0.5 }.distinctBy { it.cas }.sortedBy { it.cas }.take(4)
+            }.filter { it.cas >= m - 0.5 }.distinctBy { it.cas }.sortedBy { it.cas }.take(maxOdjezdu)
 
             // hlavní trasa = ta s nejvíc spoji dnes
             val (hlavni, poradi) = skupina.maxBy { (ti, _) -> instance.getValue(ti).size }

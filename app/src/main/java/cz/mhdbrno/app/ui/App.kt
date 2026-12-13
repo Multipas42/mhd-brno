@@ -63,6 +63,8 @@ import cz.mhdbrno.app.data.UpdateStatus
 import cz.mhdbrno.app.domain.Jizda
 import cz.mhdbrno.app.domain.PrijezdVozu
 import cz.mhdbrno.app.domain.Prijezdy
+import cz.mhdbrno.app.domain.Prestup
+import cz.mhdbrno.app.domain.Verdikt
 import cz.mhdbrno.app.domain.Smer
 import kotlinx.coroutines.delay
 
@@ -105,6 +107,8 @@ fun App(vm: MainViewModel) {
                 when {
                     jr == null -> NacitaniJr(s, vm)
                     s.obrazovka == Obrazovka.JIZDA && jizda != null -> JizdaScreen(s, jr, jizda, vm)
+                    s.obrazovka == Obrazovka.PRESTUP && jizda != null && vm.cilJizdy() != null ->
+                        PrestupScreen(s, jr, jizda, vm.cilJizdy()!!, vm)
                     s.obrazovka == Obrazovka.ZASTAVKA || uzel == null -> ZastavkaScreen(s, jr, vm)
                     s.obrazovka == Obrazovka.LINKA -> LinkaScreen(s, jr, uzel, vm)
                     else -> DetailScreen(s, jr, uzel, vm)
@@ -481,6 +485,7 @@ private fun JizdaScreen(s: UiStav, jr: JizdniRad, j: Jizda, vm: MainViewModel) {
                 )
                 else -> Text("Klepni na zastávku, kde vystupuješ.", fontSize = 15.sp, color = Color.Gray)
             }
+            if (j.cil != null && st?.vCili != true) PrestupKarta(s, jr, j, vm)
             if (j.start == null) Text("Spoj se nepodařilo spárovat s jízdním řádem, časy jsou odhad.", fontSize = 12.sp, color = Color.Gray)
         }
         HorizontalDivider()
@@ -533,5 +538,143 @@ private fun JizdaScreen(s: UiStav, jr: JizdniRad, j: Jizda, vm: MainViewModel) {
             modifier = Modifier.fillMaxWidth().padding(12.dp).height(52.dp),
             colors = ButtonDefaults.buttonColors(containerColor = if (st?.vCili == true) Zelena else Cervena),
         ) { Text("Vystoupil jsem", fontSize = 18.sp) }
+    }
+}
+
+// ---------------------------------------------------------------- 5. přestup
+
+@Composable
+private fun PrestupKarta(s: UiStav, jr: JizdniRad, j: Jizda, vm: MainViewModel) {
+    val p = j.prestup
+    if (p == null) {
+        OutlinedButton(onClick = { vm.vyberPrestup() }, modifier = Modifier.padding(top = 6.dp)) { Text("+ Přestup v cíli") }
+        return
+    }
+    val sp = s.stavPrestupu
+    val barva = when (sp?.verdikt) {
+        Verdikt.STIHNES -> Zelena
+        Verdikt.TESNE -> Oranzova
+        Verdikt.NESTIHNES -> Cervena
+        null -> Color.Gray
+    }
+    Card(
+        Modifier.fillMaxWidth().padding(top = 8.dp).clickable { vm.vyberPrestup() },
+        colors = CardDefaults.cardColors(containerColor = barva.copy(alpha = 0.12f)),
+    ) {
+        Column(Modifier.padding(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    when (sp?.verdikt) {
+                        Verdikt.STIHNES -> "STIHNEŠ"
+                        Verdikt.TESNE -> "TĚSNÉ"
+                        Verdikt.NESTIHNES -> "NESTIHNEŠ"
+                        null -> "Přestup"
+                    },
+                    fontSize = 24.sp, fontWeight = FontWeight.Bold, color = barva, modifier = Modifier.weight(1f),
+                )
+                Text("✕", fontSize = 20.sp, color = Color.Gray, modifier = Modifier.clickable { vm.nastavPrestup(null) }.padding(6.dp))
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                LinkaZnacka(p.linka, jr, maly = true)
+                Text(
+                    "  směr " + (sp?.cile?.take(2)?.joinToString(" / ") ?: "…"),
+                    fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
+            val spoj = sp?.spoj
+            when {
+                sp == null -> Text("Počítám…", fontSize = 14.sp)
+                spoj == null -> Text("Navazující spoj dnes podle jízdního řádu nenacházím.", fontSize = 14.sp)
+                else -> {
+                    Text(
+                        "odjezd ${Prijezdy.hodiny(spoj.cas)}" +
+                            (if (spoj.zive) " (" + textZpozdeni(spoj.zpozdeni ?: 0) + ")" else " (podle JŘ, vůz zatím nevidím)") +
+                            " · rezerva ${sp.rezerva} min",
+                        fontSize = 15.sp, fontWeight = FontWeight.Medium,
+                    )
+                    Text("budeš tam v ${Prijezdy.hodiny(sp.jsemTam)}" + if (p.chuze > 0) " (včetně ${p.chuze} min pěšky na ${jr.uzly[p.uzel].nazev})" else "", fontSize = 13.sp, color = Color.Gray)
+                    sp.dalsi?.let { d ->
+                        Text("Další spoj, který stihneš: ${Prijezdy.hodiny(d.cas)}", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PrestupScreen(s: UiStav, jr: JizdniRad, j: Jizda, cil: Int, vm: MainViewModel) {
+    // zastávky pro přestup: cílová + jiné do 100 m (pěšky)
+    val kandidati = remember(jr, cil) {
+        val c = jr.uzly[cil]
+        val d = FloatArray(1)
+        jr.uzly.indices.mapNotNull { i ->
+            val u = jr.uzly[i]
+            android.location.Location.distanceBetween(c.lat, c.lon, u.lat, u.lon, d)
+            when {
+                i == cil -> Triple(i, 0, 0)
+                d[0] <= 100f -> Triple(i, d[0].toInt(), maxOf(1, kotlin.math.ceil(d[0] / 70.0).toInt()))
+                else -> null
+            }
+        }.sortedBy { it.second }
+    }
+    val linky = remember(kandidati) {
+        kandidati.flatMap { jr.linkyVUzlu(it.first) }.distinct().sortedWith(cz.mhdbrno.app.data.poradiLinek)
+    }
+    var vstup by remember { mutableStateOf("") }
+    var linka by remember { mutableStateOf<String?>(null) }
+    Column(Modifier.fillMaxSize()) {
+        Hlavicka("Přestup: ${jr.uzly[cil].nazev}", if (linka == null) "Na jakou linku přestupuješ?" else "Kterým směrem?") {
+            if (linka != null) linka = null else vm.zpet()
+        }
+        val l = linka
+        if (l == null) {
+            val shoda = linky.filter { it.startsWith(vstup, ignoreCase = true) }
+            Column(Modifier.weight(1f).padding(12.dp)) {
+                Text(vstup.ifEmpty { "–" }, fontSize = 40.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                FlowRow(
+                    Modifier.padding(vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) { shoda.forEach { x -> Box(Modifier.clickable { linka = x }) { LinkaZnacka(x, jr) } } }
+                if (j.prestup != null) TextButton(onClick = { vm.nastavPrestup(null) }) { Text("Zrušit přestup") }
+                Spacer(Modifier.weight(1f))
+                listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("⌫", "0", "N")).forEach { rada ->
+                    Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        rada.forEach { k ->
+                            Button(
+                                onClick = { if (k == "⌫") vstup = vstup.dropLast(1) else vstup = (vstup + k).take(4) },
+                                modifier = Modifier.weight(1f).height(56.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE8E8E8), contentColor = Color.Black),
+                            ) { Text(k, fontSize = 22.sp) }
+                        }
+                    }
+                }
+            }
+        } else {
+            val ted = java.time.ZonedDateTime.now(java.time.ZoneId.of("Europe/Prague"))
+            LazyColumn(Modifier.weight(1f).padding(12.dp)) {
+                kandidati.filter { l in jr.linkyVUzlu(it.first) }.forEach { (u, metru, chuze) ->
+                    val smery = Prijezdy.spocti(jr, u, l, emptyList(), ted)
+                    items(smery, key = { "$u/${it.nastupiste}" }) { sm ->
+                        Card(
+                            Modifier.fillMaxWidth().padding(bottom = 8.dp).clickable {
+                                vm.nastavPrestup(Prestup(l, u, sm.nastupiste, chuze))
+                            },
+                        ) {
+                            Column(Modifier.padding(12.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    LinkaZnacka(l, jr)
+                                    Text("  směr " + sm.cile.take(2).joinToString(" / "), fontWeight = FontWeight.Bold)
+                                }
+                                if (u != cil) Text("zastávka ${jr.uzly[u].nazev} · $metru m, pěšky $chuze min", fontSize = 13.sp, color = Color.Gray)
+                                if (sm.odjezdy.isNotEmpty()) Text("odjezdy: " + sm.odjezdy.take(3).joinToString(", ") { Prijezdy.hodiny(it.cas) }, fontSize = 13.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }

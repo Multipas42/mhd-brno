@@ -17,6 +17,8 @@ data class Jizda(
     val poradi: Int,
     /** cílová zastávka (pořadí v trase), null = nezvolena */
     val cil: Int? = null,
+    /** navazující spoj v cíli */
+    val prestup: Prestup? = null,
 )
 
 data class ZastavkaJizdy(
@@ -35,6 +37,7 @@ data class StavJizdy(
     /** poslední projetá zastávka a všechny další až na konečnou */
     val zastavky: List<ZastavkaJizdy>,
     val cilCas: Int?,
+    val cilPlan: Int?,
     val cilZaMin: Int?,
     val vCili: Boolean,
 )
@@ -70,6 +73,7 @@ object Jizdy {
             poradi = poradi,
             zastavky = zastavky,
             cilCas = cil?.cas,
+            cilPlan = cil?.plan,
             cilZaMin = cil?.cas?.let { ceil(it - m).toInt().coerceAtLeast(0) },
             vCili = j.cil != null && poradi >= j.cil,
         )

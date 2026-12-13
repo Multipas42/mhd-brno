@@ -130,3 +130,44 @@ class JizdaTest {
         assertTrue(Jizdy.stav(jr, j, v.copy(posledni = 104), ted).vCili)
     }
 }
+
+class PrestupTest {
+    @Test
+    fun hraniceVerdiktu() {
+        assertEquals(Verdikt.STIHNES, Prestupy.verdikt(2))
+        assertEquals(Verdikt.TESNE, Prestupy.verdikt(1))
+        assertEquals(Verdikt.TESNE, Prestupy.verdikt(0))
+        assertEquals(Verdikt.NESTIHNES, Prestupy.verdikt(-1))
+    }
+
+    // linka 9 odjíždí ze zastávky A (uzel 101) v 10:30, 10:40, 10:50
+    private val jr = JizdniRad(
+        "test",
+        linky = listOf(Linka("9", 0, "")),
+        uzly = (0 until 2).map { Uzel(101 + it, "Z$it", 49.0, 16.0) },
+        zast = (0 until 2).map { Zast(it, 49.0, 16.0, "Z1") },
+        trasy = listOf(Trasa(0, "B", intArrayOf(0, 1))),
+        profily = listOf(Profil(0, intArrayOf(0, 5))),
+        spoje = listOf(630, 640, 650).map { Spoj(0, 0, it) },
+        sluzby = listOf(Sluzba("1111111", 20260101, 20271231, emptySet(), emptySet())),
+    )
+    private val ted = ZonedDateTime.of(2026, 12, 14, 10, 20, 0, 0, ZoneId.of("Europe/Prague"))
+    private val p = Prestup("9", 0, 0, 0)
+
+    @Test
+    fun vcasStihnes() {
+        val s = Prestupy.spocti(jr, p, mujPrijezd = 627, mujPlan = 627, vozy = emptyList(), ted = ted)
+        assertEquals(630, s.spoj?.plan)
+        assertEquals(3, s.rezerva)
+        assertEquals(Verdikt.STIHNES, s.verdikt)
+    }
+
+    @Test
+    fun seZpozdenimNestihnesADalsiSpoj() {
+        // podle JŘ přijedu 10:27 (navazuje 10:30), ale mám zpoždění 5 min → 10:32
+        val s = Prestupy.spocti(jr, p, mujPrijezd = 632, mujPlan = 627, vozy = emptyList(), ted = ted)
+        assertEquals(-2, s.rezerva)
+        assertEquals(Verdikt.NESTIHNES, s.verdikt)
+        assertEquals(640, s.dalsi?.cas)
+    }
+}
