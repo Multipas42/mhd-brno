@@ -17,7 +17,10 @@ import cz.mhdbrno.app.data.UpdateChecker
 import cz.mhdbrno.app.data.UpdateStatus
 import cz.mhdbrno.app.data.Vuz
 import cz.mhdbrno.app.data.VozyStream
+import cz.mhdbrno.app.domain.Cesta
+import cz.mhdbrno.app.domain.Cesty
 import cz.mhdbrno.app.domain.Jizda
+import cz.mhdbrno.app.domain.VariantaCesty
 import cz.mhdbrno.app.domain.Jizdy
 import cz.mhdbrno.app.domain.PrijezdVozu
 import cz.mhdbrno.app.domain.Prestup
@@ -38,7 +41,7 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.util.concurrent.TimeUnit
 
-enum class Obrazovka { ZASTAVKA, LINKA, DETAIL, JIZDA, PRESTUP }
+enum class Obrazovka { ZASTAVKA, LINKA, DETAIL, JIZDA, PRESTUP, CESTA }
 
 data class Poloha(val lat: Double, val lon: Double, val presnost: Float)
 
@@ -70,6 +73,9 @@ data class UiStav(
     val jizda: Jizda? = null,
     val stavJizdy: StavJizdy? = null,
     val stavPrestupu: StavPrestupu? = null,
+    /** moje pravidelná cesta (do práce) a nejbližší odjezdy na ní */
+    val cesta: Cesta? = null,
+    val variantyCesty: List<VariantaCesty> = emptyList(),
 )
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
@@ -131,7 +137,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val nap = prefs.getInt("uzel", -1).let { c -> jr.uzelPodleCisla[c] }?.let { u ->
             u to (prefs.getString("linky", "") ?: "").split(",").filter { it.isNotBlank() }
         }
-        _stav.update { it.copy(jr = jr, naposledy = nap) }
+        _stav.update { it.copy(jr = jr, naposledy = nap, cesta = nactiCestu(jr)) }
         _stav.value.poloha?.let { spocitejBlizke(it) }
         cekajiciVolba?.let { (nazev, linky) ->
             cekajiciVolba = null
@@ -269,6 +275,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             Obrazovka.DETAIL -> _stav.update { it.copy(obrazovka = Obrazovka.ZASTAVKA) }
             Obrazovka.PRESTUP -> _stav.update { it.copy(obrazovka = Obrazovka.JIZDA) }
+            Obrazovka.CESTA -> _stav.update { it.copy(obrazovka = Obrazovka.ZASTAVKA) }
             Obrazovka.JIZDA -> _stav.update {
                 it.copy(obrazovka = if (it.uzel != null && it.linky.isNotEmpty()) Obrazovka.DETAIL else Obrazovka.ZASTAVKA)
             }
@@ -286,6 +293,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun prepocitej() {
         prepocitejJizdu()
+        prepocitejCestu()
         val s = _stav.value
         val jr = s.jr ?: return
         val u = s.uzel ?: return
@@ -404,6 +412,86 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (it.jizda?.vuzId != j.vuzId) it
             else it.copy(jizda = it.jizda.copy(poradi = stav.poradi), stavJizdy = stav, stavPrestupu = prestup)
         }
+    }
+
+    // ---------- moje cesta (do práce) ----------
+    fun upravCestu() = _stav.update { it.copy(obrazovka = Obrazovka.CESTA) }
+
+    fun ulozCestu(c: Cesta?) {
+        val jr = _stav.value.jr ?: return
+        if (c == null) prefs.edit().remove("cesta").apply()
+        else prefs.edit().putString(
+            "cesta",
+            listOf(
+                jr.uzly[c.od].cislo, jr.zast[c.nastupiste].oznaceni, c.linka,
+                jr.uzly[c.prestup.uzel].cislo, jr.zast[c.prestup.nastupiste].oznaceni, c.prestup.linka, c.prestup.chuze,
+                c.prestup.cil?.let { jr.uzly[it].cislo } ?: -1,
+            ).joinToString("|"),
+        ).apply()
+        _stav.update { it.copy(cesta = c, variantyCesty = emptyList(), obrazovka = Obrazovka.ZASTAVKA) }
+        prepocitejCestu()
+    }
+
+    /** Náhledové snímky: cesta zadaná jmény „nástup;linka;přestup;linka2;výstup“. */
+    var nahledCesta: String? = null
+
+    private fun cestaPodleJmen(jr: JizdniRad, text: String): Cesta? {
+        val c = text.split(";")
+        if (c.size < 5) return null
+        val ted = ZonedDateTime.now(zona)
+        val od = jr.hledej(c[0], 1).firstOrNull() ?: return null
+        val pu = jr.hledej(c[2], 1).firstOrNull() ?: return null
+        val cil = jr.hledej(c[4], 1).firstOrNull() ?: return null
+        fun jede(sm: cz.mhdbrno.app.domain.Smer, a: Int, b: Int): Boolean {
+            val z = jr.trasy[sm.trasa].zast.map { jr.zast[it].uzel }
+            val i = z.indexOf(a)
+            return i >= 0 && z.subList(i + 1, z.size).contains(b)
+        }
+        val s1 = Prijezdy.spocti(jr, od, c[1], emptyList(), ted).firstOrNull { jede(it, od, pu) } ?: return null
+        val s2 = Prijezdy.spocti(jr, pu, c[3], emptyList(), ted).firstOrNull { jede(it, pu, cil) } ?: return null
+        return Cesta(od, c[1], s1.nastupiste, Prestup(c[3], pu, s2.nastupiste, 0, cil))
+    }
+
+    private fun nactiCestu(jr: JizdniRad): Cesta? {
+        nahledCesta?.let { t -> nahledCesta = null; return cestaPodleJmen(jr, t) }
+        val c = (prefs.getString("cesta", null) ?: return null).split("|")
+        if (c.size < 8) return null
+        fun nast(u: Int, ozn: String) = jr.zast.indices.firstOrNull { jr.zast[it].uzel == u && jr.zast[it].oznaceni == ozn }
+        val od = jr.uzelPodleCisla[c[0].toIntOrNull()] ?: return null
+        val n1 = nast(od, c[1]) ?: return null
+        val pu = jr.uzelPodleCisla[c[3].toIntOrNull()] ?: return null
+        val n2 = nast(pu, c[4]) ?: return null
+        val cil = jr.uzelPodleCisla[c[7].toIntOrNull()]
+        return Cesta(od, c[2], n1, Prestup(c[5], pu, n2, c[6].toIntOrNull() ?: 0, cil))
+    }
+
+    private fun prepocitejCestu() {
+        val s = _stav.value
+        val jr = s.jr ?: return
+        val c = s.cesta ?: return
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.Default) {
+            val v = Cesty.spocti(jr, c, s.vozy.values, ZonedDateTime.now(zona))
+            _stav.update { if (it.cesta == c) it.copy(variantyCesty = v) else it }
+        }
+    }
+
+    /** „Jedu tímto“ z karty Do práce: cíl = přestupní zastávka, přestup podle uložené cesty. */
+    fun jeduDoPrace(v: VariantaCesty) {
+        val jr = _stav.value.jr ?: return
+        val c = _stav.value.cesta ?: return
+        val p = v.vuz ?: return
+        val z = jr.trasy[p.trasa].zast
+        val k = z.indices.firstOrNull { jr.zast[z[it]].uzel == c.od } ?: return
+        val poradi = (k - p.zastavek).coerceAtLeast(0)
+        val cil = (k + 1 until z.size).firstOrNull { jr.zast[z[it]].uzel == c.prestup.uzel }
+        _stav.update {
+            it.copy(
+                uzel = c.od,
+                jizda = Jizda(p.vuz.id, p.vuz.linka, p.trasa, p.start, p.profil, poradi, cil, c.prestup),
+                obrazovka = Obrazovka.JIZDA,
+            )
+        }
+        prepocitejJizdu()
     }
 
     override fun onCleared() {

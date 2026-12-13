@@ -23,7 +23,7 @@ data class PrijezdVozu(
 )
 
 /** Spoj podle jízdního řádu, ke kterému zatím není vidět vůz. */
-data class Odjezd(val cas: Int, val trasa: Int)
+data class Odjezd(val cas: Int, val trasa: Int, val start: Int, val profil: Int)
 
 /** Jeden směr linky z mé zastávky (jedno nástupiště). */
 data class Smer(
@@ -154,8 +154,8 @@ object Prijezdy {
             prijezdy.sortBy { it.zaMin }
 
             val odjezdy = skupina.flatMap { (ti, k) ->
-                instance.getValue(ti).filter { it !in pouzite }.map { Odjezd(it.base + jr.profily[it.profil].off[k], ti) }
-            }.filter { it.cas >= m - 0.5 }.distinctBy { it.cas }.sortedBy { it.cas }.take(maxOdjezdu)
+                instance.getValue(ti).filter { it !in pouzite }.map { Odjezd(it.base + jr.profily[it.profil].off[k], ti, it.base, it.profil) }
+            }.filter { it.cas >= m - 0.5 }.distinctBy { it.cas to it.trasa }.sortedBy { it.cas }.take(maxOdjezdu)
 
             // hlavní trasa = ta s nejvíc spoji dnes
             val (hlavni, poradi) = skupina.maxBy { (ti, _) -> instance.getValue(ti).size }

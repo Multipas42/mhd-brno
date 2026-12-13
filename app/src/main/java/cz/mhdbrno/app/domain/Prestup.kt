@@ -5,12 +5,26 @@ import cz.mhdbrno.app.data.Vuz
 import java.time.ZonedDateTime
 
 /** Navazující spoj: linka z přestupní zastávky (uzel) a nástupiště (= směr), pěšky [chuze] min. */
-data class Prestup(val linka: String, val uzel: Int, val nastupiste: Int, val chuze: Int)
+data class Prestup(
+    val linka: String,
+    val uzel: Int,
+    val nastupiste: Int,
+    val chuze: Int,
+    /** kde z navazujícího spoje vystupuji (index uzlu); null = neřeším, berou se všechny spoje směru */
+    val cil: Int? = null,
+)
 
 enum class Verdikt { STIHNES, TESNE, NESTIHNES }
 
 /** Odjezd navazujícího spoje: očekávaný čas, čas podle JŘ a jestli je vůz už vidět (živá data). */
-data class OdjezdPrestupu(val cas: Int, val plan: Int, val zive: Boolean, val zpozdeni: Int?)
+data class OdjezdPrestupu(
+    val cas: Int,
+    val plan: Int,
+    val zive: Boolean,
+    val zpozdeni: Int?,
+    /** očekávaný příjezd do výstupní zastávky (když je zadaná) */
+    val vCili: Int? = null,
+)
 
 data class StavPrestupu(
     /** kdy budu na nástupišti (můj příjezd + chůze), min od půlnoci */
@@ -46,10 +60,26 @@ object Prestupy {
         val smer = smery.firstOrNull { it.nastupiste == p.nastupiste }
         val jsemTam = mujPrijezd + p.chuze
         if (smer == null) return StavPrestupu(jsemTam, null, null, null, null, emptyList())
+        // pořadí přestupní a výstupní zastávky v trase; null = spoj do výstupní zastávky nejede
+        fun poradi(ti: Int): Pair<Int, Int?>? {
+            val z = jr.trasy[ti].zast
+            val k = z.indices.firstOrNull { jr.zast[z[it]].uzel == p.uzel } ?: return null
+            if (p.cil == null) return k to null
+            val c = (k + 1 until z.size).firstOrNull { jr.zast[z[it]].uzel == p.cil } ?: return null
+            return k to c
+        }
         val odjezdy = (
             smer.vozy.mapNotNull { v ->
-                if (v.cas == null || v.planovano == null) null else OdjezdPrestupu(v.cas, v.planovano, true, v.vuz.zpozdeni)
-            } + smer.odjezdy.map { OdjezdPrestupu(it.cas, it.cas, false, null) }
+                if (v.cas == null || v.planovano == null) return@mapNotNull null
+                val (k, c) = poradi(v.trasa) ?: return@mapNotNull null
+                val off = v.profil?.let { jr.profily[it].off }
+                val vCili = if (c != null && off != null) v.cas + off[c] - off[k] else null
+                OdjezdPrestupu(v.cas, v.planovano, true, v.vuz.zpozdeni, vCili)
+            } + smer.odjezdy.mapNotNull { o ->
+                val (k, c) = poradi(o.trasa) ?: return@mapNotNull null
+                val off = jr.profily[o.profil].off
+                OdjezdPrestupu(o.cas, o.cas, false, null, c?.let { o.start + off[it] })
+            }
             ).sortedBy { it.plan }
         val planTam = (mujPlan ?: mujPrijezd) + p.chuze
         val spoj = odjezdy.firstOrNull { it.plan >= planTam }
