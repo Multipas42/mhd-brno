@@ -17,6 +17,9 @@ data class PrijezdVozu(
     val planovano: Int?,
     /** kolik zastávek je ještě daleko */
     val zastavek: Int,
+    /** spárovaný spoj: odjezd z první zastávky (min od dnešní půlnoci) a profil jízdních dob */
+    val start: Int? = null,
+    val profil: Int? = null,
 )
 
 /** Spoj podle jízdního řádu, ke kterému zatím není vidět vůz. */
@@ -129,7 +132,7 @@ object Prijezdy {
                         val off = jr.profily[inst.profil].off
                         val plan = inst.base + off[k]
                         val cas = plan + v.zpozdeni
-                        PrijezdVozu(v, ti, ceil(cas - m).toInt().coerceAtLeast(0), cas, plan, k - i)
+                        PrijezdVozu(v, ti, ceil(cas - m).toInt().coerceAtLeast(0), cas, plan, k - i, inst.base, inst.profil)
                     } else {
                         if (v.id in jedeJinudy) continue
                         // bez spárování: hrubý odhad z jízdní doby mezi zastávkami

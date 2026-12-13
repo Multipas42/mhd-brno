@@ -27,6 +27,7 @@ class MainActivity : ComponentActivity() {
             val lon = intent.getStringExtra("lon")?.toDoubleOrNull()
             val zastavka = intent.getStringExtra("zastavka")
             val linky = intent.getStringExtra("linky")?.split(",")?.filter { it.isNotBlank() } ?: emptyList()
+            intent.getStringExtra("jizda_cil")?.toIntOrNull()?.let { vm.nahledJizda = it }
             when {
                 zastavka != null -> {
                     if (lat != null && lon != null) vm.nastavPolohu(lat, lon)

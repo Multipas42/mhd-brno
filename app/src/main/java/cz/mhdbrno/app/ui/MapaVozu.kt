@@ -63,6 +63,37 @@ private class MapHolder {
  */
 @Composable
 fun MapaVozu(s: UiStav, jr: JizdniRad, uzel: Int, zvoleny: Smer?) {
+    MapaVozu(
+        jr = jr,
+        bodLat = jr.uzly[uzel].lat,
+        bodLon = jr.uzly[uzel].lon,
+        trasa = zvoleny?.trasa,
+        vozy = s.vozy.values.filter { it.linka in s.linky },
+        zvyraznene = zvoleny?.vozy?.map { it.vuz.id }?.toSet() ?: emptySet(),
+        fokus = zvoleny?.vozy?.firstOrNull()?.vuz,
+        fokusKlic = Triple(zvoleny?.linka, zvoleny?.nastupiste, zvoleny?.vozy?.firstOrNull()?.vuz?.id),
+        poloha = s.poloha,
+        sleduj = false,
+    )
+}
+
+/**
+ * Obecná mapa: červený bod (moje zastávka / cíl), trasa, vozy (zvýrazněné plně, ostatní průhledně), moje poloha.
+ * [fokus] = vůz, na který se mapa přiblíží (spolu s bodem); [sleduj] = mapa jde za vozem při každém posunu.
+ */
+@Composable
+fun MapaVozu(
+    jr: JizdniRad,
+    bodLat: Double,
+    bodLon: Double,
+    trasa: Int?,
+    vozy: List<cz.mhdbrno.app.data.Vuz>,
+    zvyraznene: Set<Int>,
+    fokus: cz.mhdbrno.app.data.Vuz?,
+    fokusKlic: Any?,
+    poloha: Poloha?,
+    sleduj: Boolean,
+) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val holder = remember { MapHolder() }
@@ -91,7 +122,7 @@ fun MapaVozu(s: UiStav, jr: JizdniRad, uzel: Int, zvoleny: Smer?) {
             mapView.onDestroy()
         }
     }
-    val u = jr.uzly[uzel]
+    val u = remember(bodLat, bodLon) { LatLng(bodLat, bodLon) }
     LaunchedEffect(mapView) {
         mapView.getMapAsync { map ->
             holder.map = map
@@ -100,7 +131,7 @@ fun MapaVozu(s: UiStav, jr: JizdniRad, uzel: Int, zvoleny: Smer?) {
             map.uiSettings.isCompassEnabled = false
             map.uiSettings.isLogoEnabled = false
             map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
-                .target(LatLng(u.lat, u.lon)).zoom(14.5).build()
+                .target(fokus?.let { LatLng(it.lat, it.lon) } ?: u).zoom(if (sleduj) 15.5 else 14.5).build()
             map.setStyle(Style.Builder().fromUri(STYLE_URL)) { style ->
                 style.addSource(GeoJsonSource("trasa"))
                 style.addSource(GeoJsonSource("zastavky-trasy"))
@@ -155,16 +186,16 @@ fun MapaVozu(s: UiStav, jr: JizdniRad, uzel: Int, zvoleny: Smer?) {
     }
 
     // data do mapy (při každé změně poloh vozů, cca co 2 s)
-    LaunchedEffect(holder.style, s.vozy, s.smery, zvoleny, s.poloha) {
+    LaunchedEffect(holder.style, vozy, trasa, zvyraznene, poloha, u) {
         val style = holder.style ?: return@LaunchedEffect
-        (style.getSource("zastavka") as? GeoJsonSource)?.setGeoJson(Feature.fromGeometry(Point.fromLngLat(u.lon, u.lat)))
+        (style.getSource("zastavka") as? GeoJsonSource)?.setGeoJson(Feature.fromGeometry(Point.fromLngLat(u.longitude, u.latitude)))
         (style.getSource("poloha") as? GeoJsonSource)?.setGeoJson(
-            FeatureCollection.fromFeatures(listOfNotNull(s.poloha?.let { Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat)) })),
+            FeatureCollection.fromFeatures(listOfNotNull(poloha?.let { Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat)) })),
         )
-        val trasa = zvoleny?.let { jr.trasy[it.trasa] }
-        if (trasa != null) {
-            val body = trasa.zast.map { Point.fromLngLat(jr.zast[it].lon, jr.zast[it].lat) }
-            val linka = jr.linky[trasa.linka]
+        val t = trasa?.let { jr.trasy[it] }
+        if (t != null) {
+            val body = t.zast.map { Point.fromLngLat(jr.zast[it].lon, jr.zast[it].lat) }
+            val linka = jr.linky[t.linka]
             val f = Feature.fromGeometry(LineString.fromLngLats(body))
             style.getLayer("trasa")?.setProperties(PropertyFactory.lineColor(barvaTypu(linka.typ, linka.nazev).toArgb()))
             (style.getSource("trasa") as? GeoJsonSource)?.setGeoJson(f)
@@ -172,8 +203,8 @@ fun MapaVozu(s: UiStav, jr: JizdniRad, uzel: Int, zvoleny: Smer?) {
                 FeatureCollection.fromFeatures(body.map { Feature.fromGeometry(it) }),
             )
         }
-        val vozyZvoleneho = zvoleny?.vozy?.map { it.vuz.id }?.toSet() ?: emptySet()
-        val vozy = s.vozy.values.filter { it.linka in s.linky }.map { v ->
+        val vozyZvoleneho = zvyraznene
+        val prvky = vozy.map { v ->
             val klic = "vuz-${v.linka}-${barvaZpozdeni(v.zpozdeni).toArgb()}"
             if (holder.ikony.add(klic)) style.addImage(klic, ikona(v.linka, barvaZpozdeni(v.zpozdeni).toArgb(), context.resources.displayMetrics.density))
             Feature.fromGeometry(Point.fromLngLat(v.lon, v.lat)).also {
@@ -183,21 +214,29 @@ fun MapaVozu(s: UiStav, jr: JizdniRad, uzel: Int, zvoleny: Smer?) {
                 it.addNumberProperty("poradi", if (muj) 1 else 0)
             }
         }
-        (style.getSource("vozy") as? GeoJsonSource)?.setGeoJson(FeatureCollection.fromFeatures(vozy))
+        (style.getSource("vozy") as? GeoJsonSource)?.setGeoJson(FeatureCollection.fromFeatures(prvky))
     }
 
     // přiblížit na zastávku + nejbližší přijíždějící vůz: při změně směru, při prvním výskytu vozu a na tlačítko
-    val prvniVuz = zvoleny?.vozy?.firstOrNull()?.vuz?.id
-    LaunchedEffect(holder.style, zvoleny?.linka, zvoleny?.nastupiste, prvniVuz, vycentruj) {
+    LaunchedEffect(holder.style, fokusKlic, vycentruj) {
         val map = holder.map ?: return@LaunchedEffect
         if (holder.style == null) return@LaunchedEffect
-        val v = zvoleny?.vozy?.firstOrNull()?.vuz
+        val v = fokus
         if (v == null) {
-            map.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(u.lat, u.lon), 15.0), 500)
+            map.animateCamera(CameraUpdateFactory.newLatLngZoom(u, 15.0), 500)
+        } else if (sleduj) {
+            map.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(v.lat, v.lon), 15.5), 500)
         } else {
-            val b = LatLngBounds.Builder().include(LatLng(u.lat, u.lon)).include(LatLng(v.lat, v.lon)).build()
+            val b = LatLngBounds.Builder().include(u).include(LatLng(v.lat, v.lon)).build()
             map.animateCamera(CameraUpdateFactory.newLatLngBounds(b, 120), 500)
         }
+    }
+
+    // při jízdě jde mapa za vozem (zoom nechá, jak si ho uživatel nastavil)
+    LaunchedEffect(holder.style, fokus?.lat, fokus?.lon) {
+        val map = holder.map ?: return@LaunchedEffect
+        val v = fokus ?: return@LaunchedEffect
+        if (sleduj && holder.style != null) map.animateCamera(CameraUpdateFactory.newLatLng(LatLng(v.lat, v.lon)), 800)
     }
 
     Box(Modifier.fillMaxSize()) {

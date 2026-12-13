@@ -17,7 +17,11 @@ import cz.mhdbrno.app.data.UpdateChecker
 import cz.mhdbrno.app.data.UpdateStatus
 import cz.mhdbrno.app.data.Vuz
 import cz.mhdbrno.app.data.VozyStream
+import cz.mhdbrno.app.domain.Jizda
+import cz.mhdbrno.app.domain.Jizdy
+import cz.mhdbrno.app.domain.PrijezdVozu
 import cz.mhdbrno.app.domain.Prijezdy
+import cz.mhdbrno.app.domain.StavJizdy
 import cz.mhdbrno.app.domain.Smer
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -31,7 +35,7 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.util.concurrent.TimeUnit
 
-enum class Obrazovka { ZASTAVKA, LINKA, DETAIL }
+enum class Obrazovka { ZASTAVKA, LINKA, DETAIL, JIZDA }
 
 data class Poloha(val lat: Double, val lon: Double, val presnost: Float)
 
@@ -59,6 +63,9 @@ data class UiStav(
     val update: UpdateStatus = UpdateStatus.Unknown,
     /** naposledy použitá zastávka a linky (rychlá volba) */
     val naposledy: Pair<Int, List<String>>? = null,
+    /** „Jedu tímto“: sledovaný vůz a jeho stav */
+    val jizda: Jizda? = null,
+    val stavJizdy: StavJizdy? = null,
 )
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
@@ -75,6 +82,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var prepocet: Job? = null
     /** pro náhledové snímky z emulátoru: zastávka a linky z parametrů spuštění */
     private var cekajiciVolba: Pair<String, List<String>>? = null
+    /** pro náhledové snímky: po spočtení příjezdů rovnou „Jedu tímto“ s cílem o N zastávek dál */
+    var nahledJizda: Int? = null
 
     init {
         viewModelScope.launch {
@@ -254,6 +263,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 it.copy(obrazovka = if (it.linky.isNotEmpty()) Obrazovka.DETAIL else Obrazovka.ZASTAVKA)
             }
             Obrazovka.DETAIL -> _stav.update { it.copy(obrazovka = Obrazovka.ZASTAVKA) }
+            Obrazovka.JIZDA -> _stav.update {
+                it.copy(obrazovka = if (it.uzel != null && it.linky.isNotEmpty()) Obrazovka.DETAIL else Obrazovka.ZASTAVKA)
+            }
         }
         return true
     }
@@ -267,6 +279,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun prepocitej() {
+        prepocitejJizdu()
         val s = _stav.value
         val jr = s.jr ?: return
         val u = s.uzel ?: return
@@ -275,6 +288,62 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val ted = ZonedDateTime.now(zona)
             val smery = s.linky.flatMap { Prijezdy.spocti(jr, u, it, s.vozy.values, ted) }
             _stav.update { if (it.uzel == u && it.linky == s.linky) it.copy(smery = smery) else it }
+            nahledJizda?.let { za ->
+                val p = smery.flatMap { it.vozy }.firstOrNull { it.start != null } ?: return@let
+                nahledJizda = null
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                    jeduTimto(p)
+                    _stav.value.jizda?.let { j -> nastavCil(j.poradi + za) }
+                }
+            }
+        }
+    }
+
+    // ---------- Jedu tímto ----------
+    fun jeduTimto(p: PrijezdVozu) {
+        val jr = _stav.value.jr ?: return
+        val z = jr.trasy[p.trasa].zast
+        val k = (0 until z.size).firstOrNull { jr.zast[z[it]].uzel == _stav.value.uzel } ?: return
+        val poradi = (k - p.zastavek).coerceAtLeast(0)
+        // cíl, který byl u této linky a směru zvolený minule
+        val cilUzel = prefs.getInt(klicCile(p.vuz.linka, jr.trasy[p.trasa].cil), -1)
+        val cil = jr.uzelPodleCisla[cilUzel]?.let { cu -> (poradi + 1 until z.size).firstOrNull { jr.zast[z[it]].uzel == cu } }
+        _stav.update {
+            it.copy(jizda = Jizda(p.vuz.id, p.vuz.linka, p.trasa, p.start, p.profil, poradi, cil), obrazovka = Obrazovka.JIZDA)
+        }
+        prepocitejJizdu()
+    }
+
+    fun otevriJizdu() = _stav.update { if (it.jizda != null) it.copy(obrazovka = Obrazovka.JIZDA) else it }
+
+    fun nastavCil(poradi: Int) {
+        val jr = _stav.value.jr ?: return
+        val j = _stav.value.jizda ?: return
+        val t = jr.trasy[j.trasa]
+        val novy = if (j.cil == poradi) null else poradi
+        _stav.update { it.copy(jizda = j.copy(cil = novy)) }
+        val e = prefs.edit()
+        if (novy == null) e.remove(klicCile(j.linka, t.cil)) else e.putInt(klicCile(j.linka, t.cil), jr.uzly[jr.zast[t.zast[novy]].uzel].cislo)
+        e.apply()
+        prepocitejJizdu()
+    }
+
+    fun vystoupil() {
+        _stav.update { it.copy(jizda = null, stavJizdy = null, obrazovka = Obrazovka.ZASTAVKA) }
+        najdiPolohu()
+    }
+
+    private fun klicCile(linka: String, smer: String) = "cil:$linka:$smer"
+
+    private fun prepocitejJizdu() {
+        val s = _stav.value
+        val jr = s.jr ?: return
+        val j = s.jizda ?: return
+        val vuz = s.vozy[j.vuzId]
+        val stav = Jizdy.stav(jr, j, vuz, ZonedDateTime.now(zona))
+        _stav.update {
+            if (it.jizda?.vuzId != j.vuzId) it
+            else it.copy(jizda = it.jizda.copy(poradi = stav.poradi), stavJizdy = stav)
         }
     }
 

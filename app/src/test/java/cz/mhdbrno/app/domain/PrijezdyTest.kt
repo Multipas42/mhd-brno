@@ -102,3 +102,31 @@ class ObjizdkaTest {
         assertTrue(s.vozy.isEmpty())
     }
 }
+
+class JizdaTest {
+    private val jr = JizdniRad(
+        "test",
+        linky = listOf(Linka("4", 0, "")),
+        uzly = (0 until 5).map { Uzel(101 + it, "Zastávka ${'A' + it}", 49.0, 16.0) },
+        zast = (0 until 5).map { Zast(it, 49.0, 16.0, "Z1") },
+        trasy = listOf(Trasa(0, "E", intArrayOf(0, 1, 2, 3, 4))),
+        profily = listOf(Profil(0, intArrayOf(0, 2, 4, 6, 8))),
+        spoje = listOf(Spoj(0, 0, 620)),
+        sluzby = listOf(Sluzba("1111111", 20260101, 20271231, emptySet(), emptySet())),
+    )
+    private val ted = ZonedDateTime.of(2026, 12, 14, 10, 25, 0, 0, ZoneId.of("Europe/Prague"))
+
+    @Test
+    fun casyDoCileSeZpozdenim() {
+        val j = Jizda(1, "4", 0, 620, 0, poradi = 0, cil = 3)
+        val v = Vuz(1, "4", 49.0, 16.0, 0.0, 2, 102, 105, 0, false)
+        val s = Jizdy.stav(jr, j, v, ted)
+        assertEquals(1, s.poradi)                       // vůz projel B
+        assertEquals(listOf(1, 2, 3, 4), s.zastavky.map { it.poradi })
+        assertEquals(628, s.cilCas)                      // D: 10:26 + 2 min
+        assertEquals(3, s.cilZaMin)
+        assertTrue(!s.vCili)
+        // vůz dojel do cíle
+        assertTrue(Jizdy.stav(jr, j, v.copy(posledni = 104), ted).vCili)
+    }
+}

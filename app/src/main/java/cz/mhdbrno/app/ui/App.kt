@@ -60,6 +60,8 @@ import cz.mhdbrno.app.data.JizdniRad
 import cz.mhdbrno.app.data.StavSpojeni
 import cz.mhdbrno.app.data.UpdateChecker
 import cz.mhdbrno.app.data.UpdateStatus
+import cz.mhdbrno.app.domain.Jizda
+import cz.mhdbrno.app.domain.PrijezdVozu
 import cz.mhdbrno.app.domain.Prijezdy
 import cz.mhdbrno.app.domain.Smer
 import kotlinx.coroutines.delay
@@ -99,8 +101,10 @@ fun App(vm: MainViewModel) {
                 BackHandler(enabled = s.obrazovka != Obrazovka.ZASTAVKA) { vm.zpet() }
                 val jr = s.jr
                 val uzel = s.uzel
+                val jizda = s.jizda
                 when {
                     jr == null -> NacitaniJr(s, vm)
+                    s.obrazovka == Obrazovka.JIZDA && jizda != null -> JizdaScreen(s, jr, jizda, vm)
                     s.obrazovka == Obrazovka.ZASTAVKA || uzel == null -> ZastavkaScreen(s, jr, vm)
                     s.obrazovka == Obrazovka.LINKA -> LinkaScreen(s, jr, uzel, vm)
                     else -> DetailScreen(s, jr, uzel, vm)
@@ -155,6 +159,7 @@ private fun ZastavkaScreen(s: UiStav, jr: JizdniRad, vm: MainViewModel) {
     val ctx = LocalContext.current
     Column(Modifier.fillMaxSize()) {
         Hlavicka("MHD Brno", "Na které zastávce stojíš?", null)
+        BannerJizdy(s, vm)
         LazyColumn(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             s.naposledy?.let { (u, linky) ->
                 if (u < jr.uzly.size) item {
@@ -343,6 +348,7 @@ private fun DetailScreen(s: UiStav, jr: JizdniRad, uzel: Int, vm: MainViewModel)
     val zvoleny = s.smery.firstOrNull { it.linka to it.nastupiste == vybrany } ?: s.smery.firstOrNull()
     Column(Modifier.fillMaxSize()) {
         Hlavicka(jr.uzly[uzel].nazev, stavText) { vm.zpet() }
+        BannerJizdy(s, vm)
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -360,7 +366,7 @@ private fun DetailScreen(s: UiStav, jr: JizdniRad, uzel: Int, vm: MainViewModel)
         LazyColumn(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             if (s.smery.isEmpty()) item { Text("Počítám…", Modifier.padding(12.dp)) }
             items(s.smery, key = { it.linka + "/" + it.nastupiste }) { smer ->
-                SmerKarta(smer, jr, smer === zvoleny) { vybrany = smer.linka to smer.nastupiste }
+                SmerKarta(smer, jr, smer === zvoleny, onJedu = { vm.jeduTimto(it) }) { vybrany = smer.linka to smer.nastupiste }
                 Spacer(Modifier.height(8.dp))
             }
         }
@@ -371,7 +377,7 @@ private fun DetailScreen(s: UiStav, jr: JizdniRad, uzel: Int, vm: MainViewModel)
 }
 
 @Composable
-private fun SmerKarta(smer: Smer, jr: JizdniRad, zvoleny: Boolean, onClick: () -> Unit) {
+private fun SmerKarta(smer: Smer, jr: JizdniRad, zvoleny: Boolean, onJedu: (PrijezdVozu) -> Unit, onClick: () -> Unit) {
     Card(
         Modifier.fillMaxWidth().clickable { onClick() },
         colors = CardDefaults.cardColors(containerColor = if (zvoleny) Color(0xFFFFF3C4) else Color(0xFFF4F4F4)),
@@ -391,7 +397,7 @@ private fun SmerKarta(smer: Smer, jr: JizdniRad, zvoleny: Boolean, onClick: () -
                 Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(12.dp).clip(CircleShape).background(barvaZpozdeni(p.vuz.zpozdeni)))
                     Spacer(Modifier.width(8.dp))
-                    Column {
+                    Column(Modifier.weight(1f)) {
                         Text(
                             buildString {
                                 append(if (p.zaMin <= 0) "přijíždí" else "přijede za ${p.zaMin} min")
@@ -405,6 +411,9 @@ private fun SmerKarta(smer: Smer, jr: JizdniRad, zvoleny: Boolean, onClick: () -
                                 (p.planovano?.let { " · podle JŘ ${Prijezdy.hodiny(it)}" } ?: ""),
                             fontSize = 14.sp, color = barvaZpozdeni(p.vuz.zpozdeni).copy(alpha = 0.9f),
                         )
+                    }
+                    OutlinedButton(onClick = { onJedu(p) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) {
+                        Text("Jedu\ntímto", fontSize = 12.sp, lineHeight = 13.sp, textAlign = TextAlign.Center)
                     }
                 }
             }
@@ -426,5 +435,103 @@ private fun SmerKarta(smer: Smer, jr: JizdniRad, zvoleny: Boolean, onClick: () -
                 Text("Dnes už podle jízdního řádu nic nejede.", fontSize = 14.sp)
             }
         }
+    }
+}
+
+// ---------------------------------------------------------------- 4. Jedu tímto
+
+@Composable
+private fun BannerJizdy(s: UiStav, vm: MainViewModel) {
+    val j = s.jizda ?: return
+    Row(
+        Modifier.fillMaxWidth().background(Color(0xFFFFF3C4)).clickable { vm.otevriJizdu() }.padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("Jedeš linkou ${j.linka}", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        Text("zobrazit →", color = Cervena)
+    }
+}
+
+@Composable
+private fun JizdaScreen(s: UiStav, jr: JizdniRad, j: Jizda, vm: MainViewModel) {
+    val st = s.stavJizdy
+    val trasa = jr.trasy[j.trasa]
+    val vuz = st?.vuz
+    Column(Modifier.fillMaxSize()) {
+        Hlavicka(
+            "Linka ${j.linka} → ${trasa.cil}",
+            if (vuz != null) "● živě · poloha vozu před ${((System.currentTimeMillis() - vuz.cas) / 1000).coerceAtLeast(0)} s"
+            else "⚠ vůz teď neposílá polohu",
+        ) { vm.zpet() }
+        // souhrn: zpoždění a příjezd do cíle
+        Column(Modifier.fillMaxWidth().padding(12.dp)) {
+            if (vuz != null) {
+                Text(
+                    textZpozdeni(vuz.zpozdeni).replaceFirstChar { it.uppercase() },
+                    fontSize = 26.sp, fontWeight = FontWeight.Bold, color = barvaZpozdeni(vuz.zpozdeni),
+                )
+            } else {
+                Text("Časy podle posledních známých údajů.", color = Color.Gray)
+            }
+            when {
+                st?.vCili == true -> Text("Jsi v cíli ✓", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Zelena)
+                j.cil != null && st?.cilCas != null -> Text(
+                    "V cíli v ${Prijezdy.hodiny(st.cilCas)} (za ${st.cilZaMin} min) · ${jr.uzly[jr.zast[trasa.zast[j.cil]].uzel].nazev}",
+                    fontSize = 18.sp, fontWeight = FontWeight.Medium,
+                )
+                else -> Text("Klepni na zastávku, kde vystupuješ.", fontSize = 15.sp, color = Color.Gray)
+            }
+            if (j.start == null) Text("Spoj se nepodařilo spárovat s jízdním řádem, časy jsou odhad.", fontSize = 12.sp, color = Color.Gray)
+        }
+        HorizontalDivider()
+        LazyColumn(Modifier.weight(1f)) {
+            items(st?.zastavky ?: emptyList(), key = { it.poradi }) { z ->
+                val projel = z.poradi == st?.poradi
+                val cil = z.poradi == j.cil
+                Row(
+                    Modifier.fillMaxWidth()
+                        .background(if (cil) Color(0xFFFFF3C4) else Color.Transparent)
+                        .clickable(enabled = !projel) { vm.nastavCil(z.poradi) }
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        Modifier.size(12.dp).clip(CircleShape)
+                            .background(if (projel) barvaZpozdeni(vuz?.zpozdeni ?: 0) else Color.LightGray),
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            (if (cil) "🏁 " else "") + z.nazev,
+                            fontSize = 17.sp,
+                            fontWeight = if (cil) FontWeight.Bold else FontWeight.Normal,
+                            color = if (projel) Color.Gray else Color.Unspecified,
+                        )
+                        if (projel) Text("vůz projel / stojí", fontSize = 12.sp, color = Color.Gray)
+                    }
+                    if (!projel) {
+                        Column(horizontalAlignment = Alignment.End) {
+                            z.cas?.let { Text(Prijezdy.hodiny(it), fontSize = 17.sp, fontWeight = FontWeight.Bold) }
+                            if (z.plan != null && z.cas != z.plan) Text("JŘ ${Prijezdy.hodiny(z.plan)}", fontSize = 12.sp, color = Color.Gray)
+                        }
+                    }
+                }
+                HorizontalDivider(color = Color(0xFFEEEEEE))
+            }
+        }
+        Box(Modifier.fillMaxWidth().weight(0.8f)) {
+            val cilUzel = j.cil?.let { jr.uzly[jr.zast[trasa.zast[it]].uzel] }
+            val bod = cilUzel ?: jr.uzly[jr.zast[trasa.zast.last()].uzel]
+            MapaVozu(
+                jr = jr, bodLat = bod.lat, bodLon = bod.lon, trasa = j.trasa,
+                vozy = listOfNotNull(vuz), zvyraznene = setOf(j.vuzId), fokus = vuz, fokusKlic = j.vuzId,
+                poloha = s.poloha, sleduj = true,
+            )
+        }
+        Button(
+            onClick = { vm.vystoupil() },
+            modifier = Modifier.fillMaxWidth().padding(12.dp).height(52.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = if (st?.vCili == true) Zelena else Cervena),
+        ) { Text("Vystoupil jsem", fontSize = 18.sp) }
     }
 }
