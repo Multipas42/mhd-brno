@@ -300,9 +300,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                     jeduTimto(p)
                     _stav.value.jizda?.let { j -> nastavCil(j.poradi + za) }
-                    nahledPrestup?.let { l ->
+                    nahledPrestup?.let { x ->
                         val jr2 = _stav.value.jr
                         val cu = cilJizdy()
+                        val l = if (x == "*" && jr2 != null && cu != null) {
+                            jr2.linkyVUzlu(cu).firstOrNull { it != _stav.value.jizda?.linka } ?: x
+                        } else x
                         if (jr2 != null && cu != null) {
                             Prijezdy.spocti(jr2, cu, l, emptyList(), ZonedDateTime.now(zona)).firstOrNull()?.let { sm ->
                                 nastavPrestup(Prestup(l, cu, sm.nastupiste, 0))
