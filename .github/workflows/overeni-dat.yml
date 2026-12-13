@@ -1,0 +1,37 @@
+name: Ověření zdrojů dat
+
+on:
+  push:
+    paths:
+      - 'tools/overeni/**'
+      - '.github/workflows/overeni-dat.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  overeni:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install gtfs-realtime-bindings websockets
+      - name: Ověření
+        run: python tools/overeni/overeni.py
+      - name: Souhrn
+        if: always()
+        run: cat vystup/zprava.md >> "$GITHUB_STEP_SUMMARY" || true
+      - name: Uložit výsledek do větve overeni-dat
+        if: always()
+        run: |
+          cd vystup
+          git init -q -b overeni-dat
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          git commit -qm "Výsledek ověření $(date -u +%FT%TZ)"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" overeni-dat
