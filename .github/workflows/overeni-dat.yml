@@ -21,7 +21,7 @@ jobs:
           python-version: '3.12'
       - run: pip install gtfs-realtime-bindings websockets
       - name: Ověření
-        run: python tools/overeni/overeni.py
+        run: python tools/overeni/overeni.py && python tools/overeni/parovani.py
       - name: Souhrn
         if: always()
         run: cat vystup/zprava.md >> "$GITHUB_STEP_SUMMARY" || true
