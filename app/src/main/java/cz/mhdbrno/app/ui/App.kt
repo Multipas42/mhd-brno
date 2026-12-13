@@ -408,6 +408,14 @@ private fun SmerKarta(smer: Smer, jr: JizdniRad, zvoleny: Boolean, onClick: () -
                     }
                 }
             }
+            val teMin = java.time.LocalTime.now().let { it.hour * 60 + it.minute }
+            val prvni = smer.odjezdy.firstOrNull()?.cas
+            if (smer.vozy.isEmpty() && prvni != null && prvni - teMin > 60) {
+                Text(
+                    "Teď tudy podle jízdního řádu nejede (nejspíš výluka nebo objížďka).",
+                    fontSize = 14.sp, color = Cervena, modifier = Modifier.padding(top = 4.dp),
+                )
+            }
             if (smer.odjezdy.isNotEmpty()) {
                 Text(
                     (if (smer.vozy.isEmpty()) "Podle jízdního řádu: " else "Další podle JŘ: ") +
