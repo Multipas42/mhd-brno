@@ -45,6 +45,8 @@ object Cesty {
         class Kandidat(val odjezd: Int, val plan: Int, val vuz: PrijezdVozu?, val prijezd: Int, val planPrijezd: Int?)
         val kandidati = ArrayList<Kandidat>()
         for (v in smer.vozy) {
+            // vůz bez spárovaného spoje by se na kartě zdvojil se spojem podle JŘ
+            if (v.cas == null) continue
             val (k, p) = poradi(v.trasa) ?: continue
             val off = (v.profil ?: jr.profilyTrasy[v.trasa].firstOrNull())?.let { jr.profily[it].off } ?: continue
             val odjezd = v.cas ?: (m + v.zaMin)
