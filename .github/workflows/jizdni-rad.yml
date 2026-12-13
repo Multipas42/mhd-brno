@@ -1,0 +1,40 @@
+name: Jízdní řád pro telefon
+
+# Každý den stáhne jízdní řád IDS JMK (GTFS), zmenší ho a zveřejní jako vydání „jizdni-rad“.
+on:
+  schedule:
+    - cron: '30 2 * * *'
+  push:
+    paths:
+      - 'tools/data/**'
+      - '.github/workflows/jizdni-rad.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  jizdni-rad:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Zmenšit jízdní řád
+        run: python tools/data/jizdni_rad.py https://kordis-jmk.cz/gtfs/gtfs.zip jr-vystup
+      - name: Souhrn
+        run: cat jr-vystup/jr-info.txt >> "$GITHUB_STEP_SUMMARY"
+      - name: Zveřejnit (vydání jizdni-rad)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view jizdni-rad >/dev/null 2>&1; then
+            gh release upload jizdni-rad jr-vystup/jr.json.gz jr-vystup/jr-info.txt --clobber
+            gh release edit jizdni-rad --notes "$(cat jr-vystup/jr-info.txt)"
+          else
+            gh release create jizdni-rad jr-vystup/jr.json.gz jr-vystup/jr-info.txt \
+              --target "$GITHUB_SHA" --prerelease --title "Jízdní řád (denně)" \
+              --notes "$(cat jr-vystup/jr-info.txt)"
+          fi
