@@ -1,0 +1,89 @@
+name: Sestavení APK
+
+on:
+  push:
+    paths:
+      - 'app/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle/**'
+      - 'tools/nahled/**'
+      - '.github/workflows/build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Spustit testy
+        run: ./gradlew testDebugUnitTest --stacktrace
+      - name: Kontrola API vůči minimu Androidu
+        run: ./gradlew lintDebug --stacktrace
+      - name: Sestavit APK
+        run: ./gradlew assembleDebug --stacktrace
+      - name: Připravit soubor
+        run: cp app/build/outputs/apk/debug/app-debug.apk mhd-brno.apk && ls -l mhd-brno.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mhd-brno-apk
+          path: mhd-brno.apk
+      # Nejnovější sestavení jako „vydání“ s přímým odkazem ke stažení do telefonu.
+      - name: Zveřejnit ke stažení (Releases)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete nejnovejsi --cleanup-tag --yes || true
+          gh release create nejnovejsi mhd-brno.apk \
+            --target "$GITHUB_SHA" \
+            --prerelease \
+            --title "Verze 0.1.${GITHUB_RUN_NUMBER} (${GITHUB_REF_NAME})" \
+            --notes "Sestaveno z větve ${GITHUB_REF_NAME}, commit ${GITHUB_SHA::7}. Stáhni mhd-brno.apk a nainstaluj."
+
+  # Náhledové snímky: nová verze v emulátoru se živými daty → větev nahled.
+  nahled:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: APK pro emulátor (x86_64)
+        run: ./gradlew assembleDebug -Pemulator --stacktrace
+      - name: Povolit KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Snímky v emulátoru
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_7
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: bash tools/nahled/snimky.sh app/build/outputs/apk/debug/app-debug.apk
+      - name: Zveřejnit snímky (větev nahled)
+        if: always()
+        run: |
+          cd snimky
+          git init -q -b nahled
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          echo "Sestaveno z ${GITHUB_REF_NAME} ${GITHUB_SHA::7}, běh ${GITHUB_RUN_NUMBER}, $(date -u +%FT%TZ)" > README.txt
+          git add -A && git commit -q -m "Snímky ${GITHUB_RUN_NUMBER}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" nahled

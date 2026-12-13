@@ -1,0 +1,284 @@
+package cz.mhdbrno.app.ui
+
+import android.annotation.SuppressLint
+import android.app.Application
+import android.content.Context
+import android.location.Location
+import android.location.LocationManager
+import android.os.Build
+import androidx.core.content.ContextCompat
+import androidx.core.location.LocationManagerCompat
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import cz.mhdbrno.app.data.JizdniRad
+import cz.mhdbrno.app.data.JrRepository
+import cz.mhdbrno.app.data.StavSpojeni
+import cz.mhdbrno.app.data.UpdateChecker
+import cz.mhdbrno.app.data.UpdateStatus
+import cz.mhdbrno.app.data.Vuz
+import cz.mhdbrno.app.data.VozyStream
+import cz.mhdbrno.app.domain.Prijezdy
+import cz.mhdbrno.app.domain.Smer
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import okhttp3.OkHttpClient
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.util.concurrent.TimeUnit
+
+enum class Obrazovka { ZASTAVKA, LINKA, DETAIL }
+
+data class Poloha(val lat: Double, val lon: Double, val presnost: Float)
+
+data class UiStav(
+    val jr: JizdniRad? = null,
+    val jrNacitani: Boolean = true,
+    val jrChyba: String? = null,
+    val obrazovka: Obrazovka = Obrazovka.ZASTAVKA,
+    /** vybraná zastávka (index uzlu) */
+    val uzel: Int? = null,
+    /** sledované linky (obvykle 1–2) */
+    val linky: List<String> = emptyList(),
+    /** co je naťukáno na číselníku */
+    val vstup: String = "",
+    val poloha: Poloha? = null,
+    val polohaHledam: Boolean = false,
+    val polohaChyba: String? = null,
+    /** zastávky v okolí: index uzlu → vzdálenost v metrech */
+    val blizke: List<Pair<Int, Int>> = emptyList(),
+    val hledani: String = "",
+    val smery: List<Smer> = emptyList(),
+    val vozy: Map<Int, Vuz> = emptyMap(),
+    val spojeni: StavSpojeni = StavSpojeni.ODPOJENO,
+    val posledniZprava: Long = 0,
+    val update: UpdateStatus = UpdateStatus.Unknown,
+    /** naposledy použitá zastávka a linky (rychlá volba) */
+    val naposledy: Pair<Int, List<String>>? = null,
+)
+
+class MainViewModel(app: Application) : AndroidViewModel(app) {
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(20, TimeUnit.SECONDS)
+        .readTimeout(60, TimeUnit.SECONDS)
+        .build()
+    private val jrRepo = JrRepository(app, client)
+    private val stream = VozyStream()
+    private val prefs = app.getSharedPreferences("volby", Context.MODE_PRIVATE)
+    private val _stav = MutableStateFlow(UiStav())
+    val stav: StateFlow<UiStav> = _stav
+    private val zona = ZoneId.of("Europe/Prague")
+    private var prepocet: Job? = null
+    /** pro náhledové snímky z emulátoru: zastávka a linky z parametrů spuštění */
+    private var cekajiciVolba: Pair<String, List<String>>? = null
+
+    init {
+        viewModelScope.launch {
+            val ulozeny = jrRepo.nactiUlozeny()
+            if (ulozeny != null) nastavJr(ulozeny)
+            try {
+                jrRepo.aktualizuj()?.let { nastavJr(it) }
+                _stav.update { it.copy(jrNacitani = false, jrChyba = null) }
+            } catch (e: Exception) {
+                _stav.update {
+                    it.copy(
+                        jrNacitani = false,
+                        jrChyba = if (it.jr == null) "Jízdní řád se nepodařilo stáhnout (${e.message}). Zkontroluj připojení k internetu a zkus to znovu."
+                        else null,
+                    )
+                }
+            }
+        }
+        viewModelScope.launch {
+            try { _stav.update { it.copy(update = UpdateChecker(client).check()) } } catch (_: Exception) {}
+        }
+        viewModelScope.launch { stream.vozy.collect { v -> _stav.update { it.copy(vozy = v) }; prepocitej() } }
+        viewModelScope.launch { stream.stav.collect { s -> _stav.update { it.copy(spojeni = s) } } }
+        viewModelScope.launch { stream.posledniZprava.collect { t -> _stav.update { it.copy(posledniZprava = t) } } }
+    }
+
+    fun zkusJrZnovu() {
+        _stav.update { it.copy(jrNacitani = true, jrChyba = null) }
+        viewModelScope.launch {
+            try {
+                jrRepo.aktualizuj()?.let { nastavJr(it) }
+                _stav.update { it.copy(jrNacitani = false) }
+            } catch (e: Exception) {
+                _stav.update { it.copy(jrNacitani = false, jrChyba = "Jízdní řád se nepodařilo stáhnout (${e.message}).") }
+            }
+        }
+    }
+
+    private fun nastavJr(jr: JizdniRad) {
+        val nap = prefs.getInt("uzel", -1).let { c -> jr.uzelPodleCisla[c] }?.let { u ->
+            u to (prefs.getString("linky", "") ?: "").split(",").filter { it.isNotBlank() }
+        }
+        _stav.update { it.copy(jr = jr, naposledy = nap) }
+        _stav.value.poloha?.let { spocitejBlizke(it) }
+        cekajiciVolba?.let { (nazev, linky) ->
+            cekajiciVolba = null
+            jr.hledej(nazev, 1).firstOrNull()?.let { u -> otevri(u, linky) }
+        }
+        prepocitej()
+    }
+
+    // ---------- životní cyklus: živá data jen když je aplikace vidět ----------
+    fun naPopredi() {
+        stream.start()
+        prepocet?.cancel()
+        prepocet = viewModelScope.launch {
+            // přepočet i bez nových zpráv (ubíhající minuty)
+            while (isActive) { delay(15_000); prepocitej() }
+        }
+    }
+
+    fun naPozadi() {
+        stream.stop()
+        prepocet?.cancel()
+    }
+
+    // ---------- poloha ----------
+    @SuppressLint("MissingPermission")
+    fun najdiPolohu() {
+        val ctx = getApplication<Application>()
+        val ok = ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.ACCESS_FINE_LOCATION) == 0 ||
+            ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.ACCESS_COARSE_LOCATION) == 0
+        if (!ok) {
+            _stav.update { it.copy(polohaChyba = "Aplikace nemá povolení k poloze. Zastávku můžeš najít podle jména.") }
+            return
+        }
+        val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        if (!LocationManagerCompat.isLocationEnabled(lm)) {
+            _stav.update { it.copy(polohaChyba = "Poloha v telefonu je vypnutá. Zapni ji, nebo hledej zastávku podle jména.") }
+            return
+        }
+        _stav.update { it.copy(polohaHledam = true, polohaChyba = null) }
+        // rychle: poslední známá poloha (pokud není starší než 2 min)
+        listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER).mapNotNull {
+            try { lm.getLastKnownLocation(it) } catch (_: Exception) { null }
+        }.filter { System.currentTimeMillis() - it.time < 120_000 }.maxByOrNull { it.time }?.let { nastavPolohu(it) }
+        val provider = when {
+            Build.VERSION.SDK_INT >= 31 && lm.allProviders.contains(LocationManager.FUSED_PROVIDER) -> LocationManager.FUSED_PROVIDER
+            lm.isProviderEnabled(LocationManager.GPS_PROVIDER) -> LocationManager.GPS_PROVIDER
+            else -> LocationManager.NETWORK_PROVIDER
+        }
+        try {
+            LocationManagerCompat.getCurrentLocation(lm, provider, null, ContextCompat.getMainExecutor(ctx)) { loc ->
+                if (loc != null) nastavPolohu(loc)
+                else if (_stav.value.poloha == null) _stav.update { it.copy(polohaChyba = "Polohu se nepodařilo zjistit. Hledej zastávku podle jména.") }
+                _stav.update { it.copy(polohaHledam = false) }
+            }
+        } catch (e: Exception) {
+            _stav.update { it.copy(polohaHledam = false, polohaChyba = "Polohu se nepodařilo zjistit (${e.message}).") }
+        }
+    }
+
+    private fun nastavPolohu(l: Location) {
+        val p = Poloha(l.latitude, l.longitude, l.accuracy)
+        _stav.update { it.copy(poloha = p, polohaChyba = null) }
+        spocitejBlizke(p)
+    }
+
+    /** Ruční poloha (náhledové snímky z emulátoru). */
+    fun nastavPolohu(lat: Double, lon: Double) {
+        val p = Poloha(lat, lon, 10f)
+        _stav.update { it.copy(poloha = p, polohaChyba = null) }
+        spocitejBlizke(p)
+    }
+
+    private fun spocitejBlizke(p: Poloha) {
+        val jr = _stav.value.jr ?: return
+        val vysledek = FloatArray(1)
+        val blizke = jr.uzly.indices.mapNotNull { i ->
+            val u = jr.uzly[i]
+            if (kotlin.math.abs(u.lat - p.lat) > 0.02 || kotlin.math.abs(u.lon - p.lon) > 0.03) return@mapNotNull null
+            Location.distanceBetween(p.lat, p.lon, u.lat, u.lon, vysledek)
+            if (vysledek[0] <= 1000) i to vysledek[0].toInt() else null
+        }.filter { jr.linkyVUzlu(it.first).isNotEmpty() }.sortedBy { it.second }.take(8)
+        _stav.update { it.copy(blizke = blizke) }
+    }
+
+    // ---------- výběr ----------
+    fun hledej(text: String) = _stav.update { it.copy(hledani = text) }
+
+    fun vyberZastavku(uzel: Int) {
+        _stav.update { it.copy(uzel = uzel, obrazovka = Obrazovka.LINKA, vstup = "", linky = emptyList(), smery = emptyList()) }
+    }
+
+    fun naCiselniku(znak: String) = _stav.update { it.copy(vstup = (it.vstup + znak).take(4)) }
+    fun smazZnak() = _stav.update { it.copy(vstup = it.vstup.dropLast(1)) }
+
+    /** Přidá linku ke sledování a otevře přehled. */
+    fun pridejLinku(linka: String) {
+        _stav.update {
+            val l = (it.linky.filter { x -> x != linka } + linka).takeLast(3)
+            it.copy(linky = l, obrazovka = Obrazovka.DETAIL, vstup = "")
+        }
+        uloz()
+        prepocitej()
+    }
+
+    fun odeberLinku(linka: String) {
+        _stav.update {
+            val l = it.linky - linka
+            it.copy(linky = l, obrazovka = if (l.isEmpty()) Obrazovka.LINKA else it.obrazovka)
+        }
+        uloz()
+        prepocitej()
+    }
+
+    fun dalsiLinka() = _stav.update { it.copy(obrazovka = Obrazovka.LINKA, vstup = "") }
+
+    fun otevri(uzel: Int, linky: List<String>) {
+        _stav.update { it.copy(uzel = uzel, linky = linky, obrazovka = if (linky.isEmpty()) Obrazovka.LINKA else Obrazovka.DETAIL, vstup = "") }
+        uloz()
+        prepocitej()
+    }
+
+    /** Zastávka a linky z parametrů spuštění (emulátor). */
+    fun otevriPodleJmena(nazev: String, linky: List<String>) {
+        val jr = _stav.value.jr
+        if (jr == null) { cekajiciVolba = nazev to linky; return }
+        jr.hledej(nazev, 1).firstOrNull()?.let { otevri(it, linky) }
+    }
+
+    fun zpet(): Boolean {
+        val s = _stav.value
+        when (s.obrazovka) {
+            Obrazovka.ZASTAVKA -> return false
+            Obrazovka.LINKA -> _stav.update {
+                it.copy(obrazovka = if (it.linky.isNotEmpty()) Obrazovka.DETAIL else Obrazovka.ZASTAVKA)
+            }
+            Obrazovka.DETAIL -> _stav.update { it.copy(obrazovka = Obrazovka.ZASTAVKA) }
+        }
+        return true
+    }
+
+    private fun uloz() {
+        val s = _stav.value
+        val jr = s.jr ?: return
+        val u = s.uzel ?: return
+        prefs.edit().putInt("uzel", jr.uzly[u].cislo).putString("linky", s.linky.joinToString(",")).apply()
+        _stav.update { it.copy(naposledy = u to s.linky) }
+    }
+
+    private fun prepocitej() {
+        val s = _stav.value
+        val jr = s.jr ?: return
+        val u = s.uzel ?: return
+        if (s.linky.isEmpty()) { _stav.update { it.copy(smery = emptyList()) }; return }
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.Default) {
+            val ted = ZonedDateTime.now(zona)
+            val smery = s.linky.flatMap { Prijezdy.spocti(jr, u, it, s.vozy.values, ted) }
+            _stav.update { if (it.uzel == u && it.linky == s.linky) it.copy(smery = smery) else it }
+        }
+    }
+
+    override fun onCleared() {
+        stream.stop()
+    }
+}

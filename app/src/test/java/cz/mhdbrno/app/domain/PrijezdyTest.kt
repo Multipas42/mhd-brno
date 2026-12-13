@@ -1,0 +1,82 @@
+package cz.mhdbrno.app.domain
+
+import cz.mhdbrno.app.data.JizdniRad
+import cz.mhdbrno.app.data.Linka
+import cz.mhdbrno.app.data.Profil
+import cz.mhdbrno.app.data.Sluzba
+import cz.mhdbrno.app.data.Spoj
+import cz.mhdbrno.app.data.Trasa
+import cz.mhdbrno.app.data.Uzel
+import cz.mhdbrno.app.data.Vuz
+import cz.mhdbrno.app.data.Zast
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.ZoneId
+import java.time.ZonedDateTime
+
+class PrijezdyTest {
+    // linka 4: zastávky A–E (uzly 101–105), jízda mezi zastávkami 2 min, spoje 10:00–11:00 po 10 min
+    private val jr = JizdniRad(
+        "test",
+        linky = listOf(Linka("4", 0, "")),
+        uzly = (0 until 5).map { Uzel(101 + it, "Zastávka ${'A' + it}", 49.0 + it * 0.01, 16.0) },
+        zast = (0 until 5).map { Zast(it, 49.0 + it * 0.01, 16.0, "Z1") },
+        trasy = listOf(Trasa(0, "E", intArrayOf(0, 1, 2, 3, 4))),
+        profily = listOf(Profil(0, intArrayOf(0, 2, 4, 6, 8))),
+        spoje = (0..6).map { Spoj(0, 0, 600 + it * 10) },
+        sluzby = listOf(Sluzba("1111111", 20260101, 20271231, emptySet(), emptySet())),
+    )
+    private val ted = ZonedDateTime.of(2026, 12, 14, 10, 25, 0, 0, ZoneId.of("Europe/Prague"))
+
+    private fun vuz(posledni: Int, zpozdeni: Int, id: Int = 1) =
+        Vuz(id, "4", 49.015, 16.0, 0.0, zpozdeni, posledni, 105, 0, false)
+
+    @Test
+    fun vuzSeZpozdenimSeSparujeSeSpojem() {
+        val s = Prijezdy.spocti(jr, 3, "4", listOf(vuz(102, 2)), ted).single()
+        val p = s.vozy.single()
+        assertEquals(628, p.cas)       // spoj 10:20, u zastávky D v 10:26 + 2 min
+        assertEquals(626, p.planovano)
+        assertEquals(3, p.zaMin)
+        assertEquals(2, p.zastavek)
+        // spárovaný spoj už není mezi „dalšími podle JŘ“
+        assertEquals(636, s.odjezdy.first().cas)
+    }
+
+    @Test
+    fun bezVozuJenJizdniRad() {
+        val s = Prijezdy.spocti(jr, 3, "4", emptyList(), ted).single()
+        assertTrue(s.vozy.isEmpty())
+        assertEquals(listOf(626, 636, 646, 656), s.odjezdy.map { it.cas })
+        assertEquals(listOf("E"), s.cile)
+    }
+
+    @Test
+    fun vuzZaZastavkouSeNepocita() {
+        val s = Prijezdy.spocti(jr, 1, "4", listOf(vuz(104, 0)), ted).single()
+        assertTrue(s.vozy.isEmpty())
+    }
+
+    @Test
+    fun jinaLinkaNicNevraci() {
+        assertTrue(Prijezdy.spocti(jr, 3, "9", listOf(vuz(102, 0)), ted).isEmpty())
+    }
+
+    @Test
+    fun nesparovanyVuzDostaneHrubyOdhad() {
+        // večer už žádný spoj nejede, vůz je ale vidět → odhad z jízdní doby (2 zastávky × 2 min)
+        val vecer = ted.withHour(22)
+        val p = Prijezdy.spocti(jr, 3, "4", listOf(vuz(102, 0)), vecer).single().vozy.single()
+        assertNull(p.cas)
+        assertEquals(4, p.zaMin)
+    }
+
+    @Test
+    fun hodiny() {
+        assertEquals("0:05", Prijezdy.hodiny(1445))
+        assertEquals("23:55", Prijezdy.hodiny(-5))
+        assertEquals("14:05", Prijezdy.hodiny(845))
+    }
+}

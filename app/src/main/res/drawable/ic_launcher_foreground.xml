@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Popředí ikony: bílý autobus zepředu (v bezpečné zóně 66 dp). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- karoserie -->
+    <path android:fillColor="#FFFFFF" android:pathData="M36,30 h36 a6,6 0 0 1 6,6 v36 a4,4 0 0 1 -4,4 h-40 a4,4 0 0 1 -4,-4 v-36 a6,6 0 0 1 6,-6 z"/>
+    <!-- okno -->
+    <path android:fillColor="#D7262E" android:pathData="M37,38 h34 v16 h-34 z"/>
+    <!-- světla -->
+    <path android:fillColor="#D7262E" android:pathData="M42,66 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0"/>
+    <path android:fillColor="#D7262E" android:pathData="M66,66 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0"/>
+    <!-- kola -->
+    <path android:fillColor="#FFFFFF" android:pathData="M38,76 h8 v6 h-8 z"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M62,76 h8 v6 h-8 z"/>
+    <!-- cedule linky -->
+    <path android:fillColor="#D7262E" android:pathData="M44,32 h20 v4 h-20 z"/>
+</vector>
