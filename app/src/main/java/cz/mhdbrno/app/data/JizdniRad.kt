@@ -82,7 +82,13 @@ class JizdniRad(
         val slova = bezDiakritiky(text).split(' ', ',').filter { it.isNotBlank() }
         if (slova.isEmpty()) return emptyList()
         return uzly.indices.filter { i -> slova.all { uzly[i].hledani.contains(it) } }
-            .sortedWith(compareBy({ !uzly[it].hledani.startsWith(slova[0]) }, { uzly[it].nazev.length }))
+            .sortedWith(
+                compareBy(
+                    { uzly[it].hledani != bezDiakritiky(text).trim() },
+                    { !uzly[it].hledani.startsWith(slova[0]) },
+                    { uzly[it].nazev.length },
+                ),
+            )
             .take(max)
     }
 

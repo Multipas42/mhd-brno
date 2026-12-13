@@ -76,6 +76,26 @@ object Prijezdy {
         val vozyLinky = vozy.filter { it.linka == linka && !it.neaktivni }
         val prirazene = HashSet<Int>()
 
+        // Vozy, které podle jízdního řádu právě jedou trasou, jež mou zastávkou neprojíždí (objížďka, výluka,
+        // jiná větev linky) – ty nesmí dostat „hrubý odhad“ příjezdu.
+        val tkSet = tk.map { it.first }.toSet()
+        val jineTrasy = jr.trasy.indices.filter { jr.trasy[it].linka in li && it !in tkSet }
+        val jedeJinudy = vozyLinky.filter { v ->
+            val ui = jr.uzelPodleCisla[v.posledni] ?: return@filter false
+            val fi = jr.uzelPodleCisla[v.konecna]
+            jineTrasy.any { ti ->
+                val z = jr.trasy[ti].zast
+                if (fi != null && jr.zast[z.last()].uzel != fi) return@any false
+                val i = (0 until z.size - 1).firstOrNull { jr.zast[z[it]].uzel == ui } ?: return@any false
+                instance(ti).any { n ->
+                    val off = jr.profily[n.profil].off
+                    val vI = n.base + off[i] + v.zpozdeni
+                    val vDalsi = n.base + off[i + 1] + v.zpozdeni
+                    vI <= m + 3 && vDalsi >= m - 4
+                }
+            }
+        }.map { it.id }.toSet()
+
         return tk.groupBy { (ti, k) -> jr.trasy[ti].zast[k] }.map { (nastupiste, skupina) ->
             val prijezdy = ArrayList<PrijezdVozu>()
             for (v in vozyLinky) {
@@ -111,6 +131,7 @@ object Prijezdy {
                         val cas = plan + v.zpozdeni
                         PrijezdVozu(v, ti, ceil(cas - m).toInt().coerceAtLeast(0), cas, plan, k - i)
                     } else {
+                        if (v.id in jedeJinudy) continue
                         // bez spárování: hrubý odhad z jízdní doby mezi zastávkami
                         val p = jr.profilyTrasy[ti].firstOrNull() ?: continue
                         val off = jr.profily[p].off

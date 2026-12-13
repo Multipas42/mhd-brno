@@ -80,3 +80,25 @@ class PrijezdyTest {
         assertEquals("14:05", Prijezdy.hodiny(845))
     }
 }
+
+class ObjizdkaTest {
+    // linka 4: běžná trasa A-B-C-D-E (uzly 101–105) dnes nejede, jezdí objížďka A-B-X-E (X = uzel 106)
+    private val jr = JizdniRad(
+        "test",
+        linky = listOf(Linka("4", 0, "")),
+        uzly = (0 until 6).map { Uzel(101 + it, "Z$it", 49.0, 16.0) },
+        zast = (0 until 6).map { Zast(it, 49.0, 16.0, "Z1") },
+        trasy = listOf(Trasa(0, "E", intArrayOf(0, 1, 2, 3, 4)), Trasa(0, "E", intArrayOf(0, 1, 5, 4))),
+        profily = listOf(Profil(0, intArrayOf(0, 2, 4, 6, 8)), Profil(1, intArrayOf(0, 2, 5, 9))),
+        spoje = listOf(Spoj(0, 0, 400)) + (0..6).map { Spoj(1, 0, 600 + it * 10) },
+        sluzby = listOf(Sluzba("1111111", 20260101, 20271231, emptySet(), emptySet())),
+    )
+
+    @Test
+    fun vuzNaObjizdceSeNezobrazi() {
+        val ted = ZonedDateTime.of(2026, 12, 14, 10, 23, 0, 0, ZoneId.of("Europe/Prague"))
+        val v = Vuz(1, "4", 49.0, 16.0, 0.0, 0, 102, 105, 0, false)
+        val s = Prijezdy.spocti(jr, 3, "4", listOf(v), ted).single()
+        assertTrue(s.vozy.isEmpty())
+    }
+}
