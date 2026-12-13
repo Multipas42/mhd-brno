@@ -14,6 +14,11 @@ on:
 permissions:
   contents: write
 
+# Dvě sestavení najednou by si přepisovala vydání „nejnovejsi“.
+concurrency:
+  group: sestaveni
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest

@@ -118,7 +118,7 @@ class JizdniRad(
 }
 
 fun bezDiakritiky(s: String): String =
-    Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "")
+    Normalizer.normalize(s.lowercase().replace('\u00A0', ' '), Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "")
 
 /** Řazení linek: nejdřív čísla podle velikosti (1, 2, … 99, 401), pak písmenné (N89, S3, …). */
 val poradiLinek: Comparator<String> = compareBy<String>({ it.toIntOrNull() == null }, { it.toIntOrNull() ?: 0 }, { it })

@@ -25,7 +25,7 @@ shot uvod 30 --es lat 49.1985 --es lon 16.6075
 shot 1-zastavky 15 --es lat 49.1985 --es lon 16.6075
 shot 2-cislenik 15 --es zastavka "Česká" --es lat 49.1985 --es lon 16.6075
 shot 3-prijezdy 45 --es zastavka "Česká" --es linky "12,4" --es lat 49.1985 --es lon 16.6075
-shot 4-prijezdy-bus 45 --es zastavka "Hlavní nádraží" --es linky "44"
+shot 4-prijezdy-bus 45 --es zastavka 'Hlavní\ nádraží' --es linky "44"
 rm -f $OUT/uvod.png
 adb logcat -d -s AndroidRuntime:E System.err:W | tail -80 > $OUT/log.txt || true
 ls -la $OUT
