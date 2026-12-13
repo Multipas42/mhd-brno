@@ -303,7 +303,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     nahledPrestup?.let { x ->
                         val jr2 = _stav.value.jr
                         val cu = cilJizdy()
-                        val l = if (x == "*" && jr2 != null && cu != null) {
+                        val l = if (x == "auto" && jr2 != null && cu != null) {
                             jr2.linkyVUzlu(cu).firstOrNull { it != _stav.value.jizda?.linka } ?: x
                         } else x
                         if (jr2 != null && cu != null) {

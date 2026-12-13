@@ -27,7 +27,7 @@ shot 2-cislenik 15 --es zastavka "Česká" --es lat 49.1985 --es lon 16.6075
 shot 3-prijezdy 45 --es zastavka "Česká" --es linky "12,4" --es lat 49.1985 --es lon 16.6075
 shot 4-prijezdy-bus 45 --es zastavka 'Hlavní\ nádraží' --es linky "44"
 shot 5-jizda 60 --es zastavka "Česká" --es linky "12" --es jizda_cil 5
-shot 6-prestup 60 --es zastavka "Česká" --es linky "12" --es jizda_cil 3 --es prestup '*'
+shot 6-prestup 60 --es zastavka "Česká" --es linky "12" --es jizda_cil 3 --es prestup auto
 rm -f $OUT/uvod.png
 adb logcat -d -s AndroidRuntime:E System.err:W | tail -80 > $OUT/log.txt || true
 ls -la $OUT
