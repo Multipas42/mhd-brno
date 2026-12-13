@@ -167,7 +167,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             else -> LocationManager.NETWORK_PROVIDER
         }
         try {
-            LocationManagerCompat.getCurrentLocation(lm, provider, null, ContextCompat.getMainExecutor(ctx)) { loc ->
+            LocationManagerCompat.getCurrentLocation(lm, provider, null as android.os.CancellationSignal?, ContextCompat.getMainExecutor(ctx)) { loc: Location? ->
                 if (loc != null) nastavPolohu(loc)
                 else if (_stav.value.poloha == null) _stav.update { it.copy(polohaChyba = "Polohu se nepodařilo zjistit. Hledej zastávku podle jména.") }
                 _stav.update { it.copy(polohaHledam = false) }

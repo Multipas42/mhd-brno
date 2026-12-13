@@ -98,11 +98,12 @@ fun App(vm: MainViewModel) {
             Box(Modifier.safeDrawingPadding()) {
                 BackHandler(enabled = s.obrazovka != Obrazovka.ZASTAVKA) { vm.zpet() }
                 val jr = s.jr
+                val uzel = s.uzel
                 when {
                     jr == null -> NacitaniJr(s, vm)
-                    s.obrazovka == Obrazovka.ZASTAVKA || s.uzel == null -> ZastavkaScreen(s, jr, vm)
-                    s.obrazovka == Obrazovka.LINKA -> LinkaScreen(s, jr, s.uzel, vm)
-                    else -> DetailScreen(s, jr, s.uzel, vm)
+                    s.obrazovka == Obrazovka.ZASTAVKA || uzel == null -> ZastavkaScreen(s, jr, vm)
+                    s.obrazovka == Obrazovka.LINKA -> LinkaScreen(s, jr, uzel, vm)
+                    else -> DetailScreen(s, jr, uzel, vm)
                 }
             }
         }
