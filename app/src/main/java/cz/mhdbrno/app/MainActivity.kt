@@ -30,6 +30,7 @@ class MainActivity : ComponentActivity() {
             intent.getStringExtra("jizda_cil")?.toIntOrNull()?.let { vm.nahledJizda = it }
             vm.nahledPrestup = intent.getStringExtra("prestup")
             vm.nahledCesta = intent.getStringExtra("cesta")
+            vm.nahledMapa = intent.getStringExtra("mapa") != null
             when {
                 zastavka != null -> {
                     if (lat != null && lon != null) vm.nastavPolohu(lat, lon)

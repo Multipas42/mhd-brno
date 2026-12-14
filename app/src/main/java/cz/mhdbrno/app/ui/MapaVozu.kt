@@ -38,14 +38,12 @@ import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.layers.CircleLayer
-import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
-import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
 
 private const val STYLE_URL = "https://tiles.openfreemap.org/styles/positron"
@@ -93,7 +91,13 @@ fun MapaVozu(
     fokusKlic: Any?,
     poloha: Poloha?,
     sleduj: Boolean,
+    /** další vyznačené zastávky (tmavě modré body), např. přestup a výstup */
+    dalsiBody: List<Pair<Double, Double>> = emptyList(),
+    /** klepnutí na vůz (id vozu) */
+    onVuz: ((Int) -> Unit)? = null,
+    zoom: Double = 14.5,
 ) {
+    val onVuzAkt = androidx.compose.runtime.rememberUpdatedState(onVuz)
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val holder = remember { MapHolder() }
@@ -131,20 +135,29 @@ fun MapaVozu(
             map.uiSettings.isCompassEnabled = false
             map.uiSettings.isLogoEnabled = false
             map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
-                .target(fokus?.let { LatLng(it.lat, it.lon) } ?: u).zoom(if (sleduj) 15.5 else 14.5).build()
+                .target(fokus?.let { LatLng(it.lat, it.lon) } ?: u).zoom(if (sleduj) 15.5 else zoom).build()
+            map.addOnMapClickListener { bod ->
+                val f = onVuzAkt.value ?: return@addOnMapClickListener false
+                val pt = map.projection.toScreenLocation(bod)
+                val r = 24f * context.resources.displayMetrics.density
+                val nalez = map.queryRenderedFeatures(RectF(pt.x - r, pt.y - r, pt.x + r, pt.y + r), "vozy")
+                val id = nalez.firstOrNull()?.getNumberProperty("id")?.toInt() ?: return@addOnMapClickListener false
+                f(id)
+                true
+            }
             map.setStyle(Style.Builder().fromUri(STYLE_URL)) { style ->
                 style.addSource(GeoJsonSource("trasa"))
                 style.addSource(GeoJsonSource("zastavky-trasy"))
                 style.addSource(GeoJsonSource("zastavka"))
                 style.addSource(GeoJsonSource("poloha"))
                 style.addSource(GeoJsonSource("vozy"))
+                style.addSource(GeoJsonSource("body"))
                 style.addLayer(
-                    LineLayer("trasa", "trasa").withProperties(
-                        PropertyFactory.lineColor(Modra.toArgb()),
-                        PropertyFactory.lineWidth(4f),
-                        PropertyFactory.lineOpacity(0.7f),
-                        PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
-                        PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+                    CircleLayer("body", "body").withProperties(
+                        PropertyFactory.circleRadius(6f),
+                        PropertyFactory.circleColor(android.graphics.Color.rgb(30, 50, 120)),
+                        PropertyFactory.circleStrokeColor(android.graphics.Color.WHITE),
+                        PropertyFactory.circleStrokeWidth(2f),
                     ),
                 )
                 style.addLayer(
@@ -186,8 +199,11 @@ fun MapaVozu(
     }
 
     // data do mapy (při každé změně poloh vozů, cca co 2 s)
-    LaunchedEffect(holder.style, vozy, trasa, zvyraznene, poloha, u) {
+    LaunchedEffect(holder.style, vozy, trasa, zvyraznene, poloha, u, dalsiBody) {
         val style = holder.style ?: return@LaunchedEffect
+        (style.getSource("body") as? GeoJsonSource)?.setGeoJson(
+            FeatureCollection.fromFeatures(dalsiBody.map { (la, lo) -> Feature.fromGeometry(Point.fromLngLat(lo, la)) }),
+        )
         (style.getSource("zastavka") as? GeoJsonSource)?.setGeoJson(Feature.fromGeometry(Point.fromLngLat(u.longitude, u.latitude)))
         (style.getSource("poloha") as? GeoJsonSource)?.setGeoJson(
             FeatureCollection.fromFeatures(listOfNotNull(poloha?.let { Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat)) })),
@@ -195,10 +211,6 @@ fun MapaVozu(
         val t = trasa?.let { jr.trasy[it] }
         if (t != null) {
             val body = t.zast.map { Point.fromLngLat(jr.zast[it].lon, jr.zast[it].lat) }
-            val linka = jr.linky[t.linka]
-            val f = Feature.fromGeometry(LineString.fromLngLats(body))
-            style.getLayer("trasa")?.setProperties(PropertyFactory.lineColor(barvaTypu(linka.typ, linka.nazev).toArgb()))
-            (style.getSource("trasa") as? GeoJsonSource)?.setGeoJson(f)
             (style.getSource("zastavky-trasy") as? GeoJsonSource)?.setGeoJson(
                 FeatureCollection.fromFeatures(body.map { Feature.fromGeometry(it) }),
             )
@@ -212,6 +224,7 @@ fun MapaVozu(
                 val muj = v.id in vozyZvoleneho
                 it.addNumberProperty("pruhlednost", if (muj) 1.0 else 0.45)
                 it.addNumberProperty("poradi", if (muj) 1 else 0)
+                it.addNumberProperty("id", v.id)
             }
         }
         (style.getSource("vozy") as? GeoJsonSource)?.setGeoJson(FeatureCollection.fromFeatures(prvky))

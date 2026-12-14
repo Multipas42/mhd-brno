@@ -76,6 +76,9 @@ data class UiStav(
     /** moje pravidelná cesta (do práce) a nejbližší odjezdy na ní */
     val cesta: Cesta? = null,
     val variantyCesty: List<VariantaCesty> = emptyList(),
+    /** velká mapa (swipe doleva): které linky ukazovat a které jsou dočasně skryté */
+    val mapaLinky: List<String> = emptyList(),
+    val mapaSkryte: Set<String> = emptySet(),
 )
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
@@ -95,6 +98,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** pro náhledové snímky: po spočtení příjezdů rovnou „Jedu tímto“ s cílem o N zastávek dál */
     var nahledJizda: Int? = null
     var nahledPrestup: String? = null
+    var nahledMapa: Boolean = false
 
     init {
         viewModelScope.launch {
@@ -137,7 +141,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val nap = prefs.getInt("uzel", -1).let { c -> jr.uzelPodleCisla[c] }?.let { u ->
             u to (prefs.getString("linky", "") ?: "").split(",").filter { it.isNotBlank() }
         }
-        _stav.update { it.copy(jr = jr, naposledy = nap, cesta = nactiCestu(jr)) }
+        val cesta = nactiCestu(jr)
+        val ulozeneMapa = prefs.getString("mapa_linky", null)?.split(",")?.filter { it.isNotBlank() }
+        val mapa = ulozeneMapa ?: cesta?.let { listOf(it.linka, it.prestup.linka) } ?: nap?.second ?: emptyList()
+        _stav.update { it.copy(jr = jr, naposledy = nap, cesta = cesta, mapaLinky = mapa) }
         _stav.value.poloha?.let { spocitejBlizke(it) }
         cekajiciVolba?.let { (nazev, linky) ->
             cekajiciVolba = null
@@ -414,6 +421,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ---------- velká mapa ----------
+    fun pridejNaMapu(linka: String) {
+        val jr = _stav.value.jr ?: return
+        if (linka !in jr.linkyPodleNazvu) return
+        _stav.update { it.copy(mapaLinky = (it.mapaLinky - linka) + linka, mapaSkryte = it.mapaSkryte - linka) }
+        prefs.edit().putString("mapa_linky", _stav.value.mapaLinky.joinToString(",")).apply()
+    }
+
+    fun odeberZMapy(linka: String) {
+        _stav.update { it.copy(mapaLinky = it.mapaLinky - linka) }
+        prefs.edit().putString("mapa_linky", _stav.value.mapaLinky.joinToString(",")).apply()
+    }
+
+    fun prepniNaMape(linka: String) = _stav.update {
+        it.copy(mapaSkryte = if (linka in it.mapaSkryte) it.mapaSkryte - linka else it.mapaSkryte + linka)
+    }
+
     // ---------- moje cesta (do práce) ----------
     fun upravCestu() = _stav.update { it.copy(obrazovka = Obrazovka.CESTA) }
 
@@ -428,7 +452,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 c.prestup.cil?.let { jr.uzly[it].cislo } ?: -1,
             ).joinToString("|"),
         ).apply()
-        _stav.update { it.copy(cesta = c, variantyCesty = emptyList(), obrazovka = Obrazovka.ZASTAVKA) }
+        _stav.update {
+            it.copy(
+                cesta = c, variantyCesty = emptyList(), obrazovka = Obrazovka.ZASTAVKA,
+                mapaLinky = if (c != null && prefs.getString("mapa_linky", null) == null) listOf(c.linka, c.prestup.linka) else it.mapaLinky,
+            )
+        }
         prepocitejCestu()
     }
 

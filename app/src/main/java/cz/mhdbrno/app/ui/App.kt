@@ -68,6 +68,7 @@ import cz.mhdbrno.app.domain.Prestup
 import cz.mhdbrno.app.domain.Verdikt
 import cz.mhdbrno.app.domain.Smer
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 val Cervena = Color(0xFFD7262E)
 val Zelena = Color(0xFF2E9E44)
@@ -111,7 +112,7 @@ fun App(vm: MainViewModel) {
                     s.obrazovka == Obrazovka.CESTA -> CestaScreen(s, jr, vm)
                     s.obrazovka == Obrazovka.PRESTUP && jizda != null && vm.cilJizdy() != null ->
                         PrestupScreen(s, jr, jizda, vm.cilJizdy()!!, vm)
-                    s.obrazovka == Obrazovka.ZASTAVKA || uzel == null -> ZastavkaScreen(s, jr, vm)
+                    s.obrazovka == Obrazovka.ZASTAVKA || uzel == null -> UvodSMapou(s, jr, vm)
                     s.obrazovka == Obrazovka.LINKA -> LinkaScreen(s, jr, uzel, vm)
                     else -> DetailScreen(s, jr, uzel, vm)
                 }
@@ -164,7 +165,7 @@ private fun Hlavicka(titulek: String, podtitulek: String? = null, zpet: (() -> U
 private fun ZastavkaScreen(s: UiStav, jr: JizdniRad, vm: MainViewModel) {
     val ctx = LocalContext.current
     Column(Modifier.fillMaxSize()) {
-        Hlavicka("MHD Brno", "Na které zastávce stojíš?", null)
+        Hlavicka("MHD Brno", "Na které zastávce stojíš? · mapa ← swipe", null)
         BannerJizdy(s, vm)
         LazyColumn(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             item {
@@ -904,5 +905,22 @@ private fun VolbaSmeru(jr: JizdniRad, sm: Smer, poznamka: String?, onClick: () -
             }
             if (poznamka != null) Text(poznamka, fontSize = 13.sp, color = Color.Gray)
         }
+    }
+}
+
+/** Úvodní obrazovka a swipem doleva velká mapa. */
+@Composable
+private fun UvodSMapou(s: UiStav, jr: JizdniRad, vm: MainViewModel) {
+    val pager = androidx.compose.foundation.pager.rememberPagerState(initialPage = if (vm.nahledMapa) 1 else 0) { 2 }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    BackHandler(enabled = pager.currentPage == 1) { scope.launch { pager.animateScrollToPage(0) } }
+    androidx.compose.foundation.pager.HorizontalPager(
+        state = pager,
+        // na mapě se táhnutím posouvá mapa, zpět šipkou nebo systémovým Zpět
+        userScrollEnabled = pager.currentPage == 0,
+        beyondViewportPageCount = 1,
+    ) { strana ->
+        if (strana == 0) ZastavkaScreen(s, jr, vm)
+        else MapaScreen(s, jr, vm) { scope.launch { pager.animateScrollToPage(0) } }
     }
 }
