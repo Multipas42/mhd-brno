@@ -694,10 +694,15 @@ private fun PrestupScreen(s: UiStav, jr: JizdniRad, j: Jizda, cil: Int, vm: Main
 
 @Composable
 private fun DoPraceKarta(s: UiStav, jr: JizdniRad, c: Cesta, vm: MainViewModel) {
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF3FF))) {
+    // klepnutí na kartu = nástupní zastávka s linkou a mapou vozů
+    Card(
+        Modifier.fillMaxWidth().clickable { vm.otevri(c.od, listOf(c.linka)) },
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF3FF)),
+    ) {
         Column(Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Do práce", fontWeight = FontWeight.Bold, fontSize = 20.sp, modifier = Modifier.weight(1f))
+                Text("🗺 mapa", color = Cervena, fontSize = 14.sp, modifier = Modifier.padding(end = 4.dp))
                 TextButton(onClick = { vm.upravCestu() }) { Text("upravit") }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
