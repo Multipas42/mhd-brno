@@ -154,10 +154,14 @@ fun MapaVozu(
                 style.addSource(GeoJsonSource("poloha"))
                 style.addSource(GeoJsonSource("vozy"))
                 style.addSource(GeoJsonSource("body"))
+                // písmo vzít z vrstvy podkladové mapy (styl má jen svá písma)
+                val pismo = style.layers.filterIsInstance<SymbolLayer>()
+                    .firstNotNullOfOrNull { l -> l.textFont.value?.takeIf { it.isNotEmpty() } }
+                    ?: arrayOf("Noto Sans Regular")
                 style.addLayer(
                     SymbolLayer("nazvy", "zastavky-trasy").withProperties(
                         PropertyFactory.textField(Expression.get("nazev")),
-                        PropertyFactory.textFont(arrayOf("Noto Sans Regular")),
+                        PropertyFactory.textFont(pismo),
                         PropertyFactory.textSize(11f),
                         PropertyFactory.textOffset(arrayOf(0f, 1.1f)),
                         PropertyFactory.textColor(android.graphics.Color.DKGRAY),
@@ -262,7 +266,7 @@ fun MapaVozu(
         if (holder.style == null) return@LaunchedEffect
         val v = fokus
         if (v == null) {
-            map.animateCamera(CameraUpdateFactory.newLatLngZoom(u, 15.0), 500)
+            map.animateCamera(CameraUpdateFactory.newLatLngZoom(u, zoom), 500)
         } else if (sleduj) {
             map.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(v.lat, v.lon), 15.5), 500)
         } else {
