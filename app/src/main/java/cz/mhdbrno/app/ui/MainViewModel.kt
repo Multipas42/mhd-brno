@@ -75,6 +75,11 @@ data class UiStav(
     val stavPrestupu: StavPrestupu? = null,
     /** moje pravidelná cesta (do práce) a nejbližší odjezdy na ní */
     val cesta: Cesta? = null,
+    /** cesta z práce (domů) */
+    val cestaZ: Cesta? = null,
+    val variantyCestyZ: List<VariantaCesty> = emptyList(),
+    /** průvodce nastavením upravuje cestu z práce (jinak do práce) */
+    val cestaSlotZ: Boolean = false,
     val variantyCesty: List<VariantaCesty> = emptyList(),
     /** velká mapa (swipe doleva): které linky ukazovat a které jsou dočasně skryté */
     val mapaLinky: List<String> = emptyList(),
@@ -141,10 +146,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val nap = prefs.getInt("uzel", -1).let { c -> jr.uzelPodleCisla[c] }?.let { u ->
             u to (prefs.getString("linky", "") ?: "").split(",").filter { it.isNotBlank() }
         }
-        val cesta = nactiCestu(jr)
+        val cesta = nactiCestu(jr, "cesta")
+        val cestaZ = nactiCestu(jr, "cesta_z")
         val ulozeneMapa = prefs.getString("mapa_linky", null)?.split(",")?.filter { it.isNotBlank() }
-        val mapa = ulozeneMapa ?: cesta?.let { listOf(it.linka, it.prestup.linka) } ?: nap?.second ?: emptyList()
-        _stav.update { it.copy(jr = jr, naposledy = nap, cesta = cesta, mapaLinky = mapa) }
+        val mapa = ulozeneMapa ?: linkyCest(cesta, cestaZ).ifEmpty { nap?.second ?: emptyList() }
+        _stav.update { it.copy(jr = jr, naposledy = nap, cesta = cesta, cestaZ = cestaZ, mapaLinky = mapa) }
         _stav.value.poloha?.let { spocitejBlizke(it) }
         cekajiciVolba?.let { (nazev, linky) ->
             cekajiciVolba = null
@@ -439,13 +445,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ---------- moje cesta (do práce) ----------
-    fun upravCestu() = _stav.update { it.copy(obrazovka = Obrazovka.CESTA) }
+    fun upravCestu(z: Boolean = false) = _stav.update { it.copy(obrazovka = Obrazovka.CESTA, cestaSlotZ = z) }
+
+    private fun linkyCest(vararg c: Cesta?) = c.filterNotNull().flatMap { listOf(it.linka, it.prestup.linka) }.distinct()
 
     fun ulozCestu(c: Cesta?) {
         val jr = _stav.value.jr ?: return
-        if (c == null) prefs.edit().remove("cesta").apply()
+        val z = _stav.value.cestaSlotZ
+        val klic = if (z) "cesta_z" else "cesta"
+        if (c == null) prefs.edit().remove(klic).apply()
         else prefs.edit().putString(
-            "cesta",
+            klic,
             listOf(
                 jr.uzly[c.od].cislo, jr.zast[c.nastupiste].oznaceni, c.linka,
                 jr.uzly[c.prestup.uzel].cislo, jr.zast[c.prestup.nastupiste].oznaceni, c.prestup.linka, c.prestup.chuze,
@@ -453,9 +463,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             ).joinToString("|"),
         ).apply()
         _stav.update {
-            it.copy(
-                cesta = c, variantyCesty = emptyList(), obrazovka = Obrazovka.ZASTAVKA,
-                mapaLinky = if (c != null && prefs.getString("mapa_linky", null) == null) listOf(c.linka, c.prestup.linka) else it.mapaLinky,
+            val n = if (z) it.copy(cestaZ = c, variantyCestyZ = emptyList()) else it.copy(cesta = c, variantyCesty = emptyList())
+            n.copy(
+                obrazovka = Obrazovka.ZASTAVKA,
+                mapaLinky = if (prefs.getString("mapa_linky", null) == null) linkyCest(n.cesta, n.cestaZ) else it.mapaLinky,
             )
         }
         prepocitejCestu()
@@ -481,9 +492,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return Cesta(od, c[1], s1.nastupiste, Prestup(c[3], pu, s2.nastupiste, 0, cil))
     }
 
-    private fun nactiCestu(jr: JizdniRad): Cesta? {
-        nahledCesta?.let { t -> nahledCesta = null; return cestaPodleJmen(jr, t) }
-        val c = (prefs.getString("cesta", null) ?: return null).split("|")
+    private fun nactiCestu(jr: JizdniRad, klic: String): Cesta? {
+        if (klic == "cesta") nahledCesta?.let { t -> nahledCesta = null; return cestaPodleJmen(jr, t) }
+        val c = (prefs.getString(klic, null) ?: return null).split("|")
         if (c.size < 8) return null
         fun nast(u: Int, ozn: String) = jr.zast.indices.firstOrNull { jr.zast[it].uzel == u && jr.zast[it].oznaceni == ozn }
         val od = jr.uzelPodleCisla[c[0].toIntOrNull()] ?: return null
@@ -497,17 +508,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun prepocitejCestu() {
         val s = _stav.value
         val jr = s.jr ?: return
-        val c = s.cesta ?: return
+        val c = s.cesta
+        val cz = s.cestaZ
+        if (c == null && cz == null) return
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.Default) {
-            val v = Cesty.spocti(jr, c, s.vozy.values, ZonedDateTime.now(zona))
-            _stav.update { if (it.cesta == c) it.copy(variantyCesty = v) else it }
+            val ted = ZonedDateTime.now(zona)
+            val v = c?.let { Cesty.spocti(jr, it, s.vozy.values, ted) }.orEmpty()
+            val vz = cz?.let { Cesty.spocti(jr, it, s.vozy.values, ted) }.orEmpty()
+            _stav.update {
+                var n = it
+                if (it.cesta == c) n = n.copy(variantyCesty = v)
+                if (it.cestaZ == cz) n = n.copy(variantyCestyZ = vz)
+                n
+            }
         }
     }
 
     /** „Jedu tímto“ z karty Do práce: cíl = přestupní zastávka, přestup podle uložené cesty. */
-    fun jeduDoPrace(v: VariantaCesty) {
+    fun jeduDoPrace(v: VariantaCesty, z: Boolean = false) {
         val jr = _stav.value.jr ?: return
-        val c = _stav.value.cesta ?: return
+        val c = (if (z) _stav.value.cestaZ else _stav.value.cesta) ?: return
         val p = v.vuz ?: return
         val z = jr.trasy[p.trasa].zast
         val k = z.indices.firstOrNull { jr.zast[z[it]].uzel == c.od } ?: return

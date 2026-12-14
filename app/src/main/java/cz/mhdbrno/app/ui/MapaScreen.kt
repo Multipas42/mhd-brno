@@ -46,7 +46,8 @@ fun MapaScreen(s: UiStav, jr: JizdniRad, vm: MainViewModel, zpet: () -> Unit) {
     var pridat by remember { mutableStateOf(false) }
     // moje zastávka = nástup z cesty do práce, jinak naposledy použitá
     val moje = s.cesta?.od ?: s.naposledy?.first ?: s.blizke.firstOrNull()?.first
-    val dalsi = s.cesta?.let { c -> listOfNotNull(c.prestup.uzel, c.prestup.cil) }.orEmpty()
+    val dalsi = listOfNotNull(s.cesta, s.cestaZ)
+        .flatMap { c -> listOfNotNull(c.od, c.prestup.uzel, c.prestup.cil) }.distinct().filter { it != moje }
     val viditelne = s.mapaLinky.filter { it !in s.mapaSkryte }
     val vozy = s.vozy.values.filter { it.linka in viditelne }
     Column(Modifier.fillMaxSize()) {

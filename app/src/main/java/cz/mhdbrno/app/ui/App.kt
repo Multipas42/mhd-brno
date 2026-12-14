@@ -170,8 +170,17 @@ private fun ZastavkaScreen(s: UiStav, jr: JizdniRad, vm: MainViewModel) {
         LazyColumn(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             item {
                 Spacer(Modifier.height(12.dp))
-                if (s.cesta != null) DoPraceKarta(s, jr, s.cesta, vm)
-                else OutlinedButton(onClick = { vm.upravCestu() }, modifier = Modifier.fillMaxWidth()) { Text("Nastavit cestu do práce") }
+                // dopoledne nahoře cesta do práce, odpoledne z práce
+                val odpoledne = java.time.LocalTime.now().hour >= 12
+                val karty = listOf(false, true).let { if (odpoledne) it.reversed() else it }
+                karty.forEach { z ->
+                    val c = if (z) s.cestaZ else s.cesta
+                    if (c != null) DoPraceKarta(s, jr, c, if (z) s.variantyCestyZ else s.variantyCesty, z, vm)
+                    else OutlinedButton(onClick = { vm.upravCestu(z) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (z) "Nastavit cestu z práce" else "Nastavit cestu do práce")
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
             }
             s.naposledy?.let { (u, linky) ->
                 if (u < jr.uzly.size) item {
@@ -694,17 +703,17 @@ private fun PrestupScreen(s: UiStav, jr: JizdniRad, j: Jizda, cil: Int, vm: Main
 // ---------------------------------------------------------------- 6. moje cesta (do práce)
 
 @Composable
-private fun DoPraceKarta(s: UiStav, jr: JizdniRad, c: Cesta, vm: MainViewModel) {
+private fun DoPraceKarta(s: UiStav, jr: JizdniRad, c: Cesta, varianty: List<cz.mhdbrno.app.domain.VariantaCesty>, z: Boolean, vm: MainViewModel) {
     // klepnutí na kartu = nástupní zastávka s linkou a mapou vozů
     Card(
         Modifier.fillMaxWidth().clickable { vm.otevri(c.od, listOf(c.linka)) },
-        colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF3FF)),
+        colors = CardDefaults.cardColors(containerColor = if (z) Color(0xFFEAF7EC) else Color(0xFFEAF3FF)),
     ) {
         Column(Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Do práce", fontWeight = FontWeight.Bold, fontSize = 20.sp, modifier = Modifier.weight(1f))
+                Text(if (z) "Z práce" else "Do práce", fontWeight = FontWeight.Bold, fontSize = 20.sp, modifier = Modifier.weight(1f))
                 Text("🗺 mapa", color = Cervena, fontSize = 14.sp, modifier = Modifier.padding(end = 4.dp))
-                TextButton(onClick = { vm.upravCestu() }) { Text("upravit") }
+                TextButton(onClick = { vm.upravCestu(z) }) { Text("upravit") }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(jr.uzly[c.od].nazev + " ", fontSize = 13.sp)
@@ -714,8 +723,8 @@ private fun DoPraceKarta(s: UiStav, jr: JizdniRad, c: Cesta, vm: MainViewModel) 
                 c.prestup.cil?.let { Text(" " + jr.uzly[it].nazev, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }
             val m = java.time.LocalTime.now().let { it.hour * 60 + it.minute }
-            if (s.variantyCesty.isEmpty()) Text("Počítám… (nebo dnes už nic nejede)", fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
-            s.variantyCesty.forEach { v ->
+            if (varianty.isEmpty()) Text("Počítám… (nebo dnes už nic nejede)", fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
+            varianty.forEach { v ->
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.width(92.dp)) {
@@ -748,13 +757,13 @@ private fun DoPraceKarta(s: UiStav, jr: JizdniRad, c: Cesta, vm: MainViewModel) 
                         Text(
                             "přestup ${Prijezdy.hodiny(v.prijezd)}" +
                                 (sp.rezerva?.let { " · rezerva $it min" } ?: "") +
-                                (vCili?.let { " · v práci ${Prijezdy.hodiny(it)}" } ?: ""),
+                                (vCili?.let { (if (z) " · v cíli " else " · v práci ") + Prijezdy.hodiny(it) } ?: ""),
                             fontSize = 12.sp, color = Color.DarkGray,
                         )
                     }
                     if (v.vuz != null) {
                         OutlinedButton(
-                            onClick = { vm.jeduDoPrace(v) },
+                            onClick = { vm.jeduDoPrace(v, z) },
                             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp),
                         ) { Text("Jedu\ntímto", fontSize = 12.sp, lineHeight = 13.sp, textAlign = TextAlign.Center) }
                     }
@@ -801,7 +810,7 @@ private fun CestaScreen(s: UiStav, jr: JizdniRad, vm: MainViewModel) {
         else -> "Kde vystupuješ?"
     }
     Column(Modifier.fillMaxSize()) {
-        Hlavicka("Cesta do práce · krok $krok/5", nadpis) { zpet() }
+        Hlavicka((if (s.cestaSlotZ) "Cesta z práce" else "Cesta do práce") + " · krok $krok/5", nadpis) { zpet() }
         LazyColumn(Modifier.weight(1f).padding(12.dp)) {
             when (krok) {
                 1 -> {
@@ -810,7 +819,9 @@ private fun CestaScreen(s: UiStav, jr: JizdniRad, vm: MainViewModel) {
                             value = hledani, onValueChange = { hledani = it }, singleLine = true,
                             label = { Text("Hledat zastávku") }, modifier = Modifier.fillMaxWidth(),
                         )
-                        if (s.cesta != null) TextButton(onClick = { vm.ulozCestu(null) }) { Text("Smazat uloženou cestu") }
+                        if ((if (s.cestaSlotZ) s.cestaZ else s.cesta) != null) {
+                            TextButton(onClick = { vm.ulozCestu(null) }) { Text("Smazat uloženou cestu") }
+                        }
                     }
                     val seznam = if (hledani.isBlank()) s.blizke.map { it.first } else jr.hledej(hledani)
                     items(seznam) { u -> RadekZastavky(jr, u, null) { od = u } }
