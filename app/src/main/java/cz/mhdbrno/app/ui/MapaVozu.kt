@@ -96,6 +96,8 @@ fun MapaVozu(
     /** klepnutí na vůz (id vozu) */
     onVuz: ((Int) -> Unit)? = null,
     zoom: Double = 14.5,
+    /** zastávky (indexy uzlů) vyznačené body s názvy – na velké mapě zastávky zapnutých linek */
+    zastavkyLinek: List<Int> = emptyList(),
 ) {
     val onVuzAkt = androidx.compose.runtime.rememberUpdatedState(onVuz)
     val context = LocalContext.current
@@ -153,6 +155,18 @@ fun MapaVozu(
                 style.addSource(GeoJsonSource("vozy"))
                 style.addSource(GeoJsonSource("body"))
                 style.addLayer(
+                    SymbolLayer("nazvy", "zastavky-trasy").withProperties(
+                        PropertyFactory.textField(Expression.get("nazev")),
+                        PropertyFactory.textFont(arrayOf("Noto Sans Regular")),
+                        PropertyFactory.textSize(11f),
+                        PropertyFactory.textOffset(arrayOf(0f, 1.1f)),
+                        PropertyFactory.textColor(android.graphics.Color.DKGRAY),
+                        PropertyFactory.textHaloColor(android.graphics.Color.WHITE),
+                        PropertyFactory.textHaloWidth(1.5f),
+                        PropertyFactory.textOptional(true),
+                    ).also { it.minZoom = 14.5f },
+                )
+                style.addLayer(
                     CircleLayer("body", "body").withProperties(
                         PropertyFactory.circleRadius(6f),
                         PropertyFactory.circleColor(android.graphics.Color.rgb(30, 50, 120)),
@@ -199,6 +213,18 @@ fun MapaVozu(
     }
 
     // data do mapy (při každé změně poloh vozů, cca co 2 s)
+    LaunchedEffect(holder.style, zastavkyLinek) {
+        val style = holder.style ?: return@LaunchedEffect
+        if (zastavkyLinek.isEmpty()) return@LaunchedEffect
+        (style.getSource("zastavky-trasy") as? GeoJsonSource)?.setGeoJson(
+            FeatureCollection.fromFeatures(
+                zastavkyLinek.map { i ->
+                    val x = jr.uzly[i]
+                    Feature.fromGeometry(Point.fromLngLat(x.lon, x.lat)).also { it.addStringProperty("nazev", x.nazev) }
+                },
+            ),
+        )
+    }
     LaunchedEffect(holder.style, vozy, trasa, zvyraznene, poloha, u, dalsiBody) {
         val style = holder.style ?: return@LaunchedEffect
         (style.getSource("body") as? GeoJsonSource)?.setGeoJson(

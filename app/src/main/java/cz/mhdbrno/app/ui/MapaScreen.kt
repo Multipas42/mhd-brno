@@ -83,6 +83,10 @@ fun MapaScreen(s: UiStav, jr: JizdniRad, vm: MainViewModel, zpet: () -> Unit) {
                     poloha = s.poloha, sleduj = false,
                     dalsiBody = dalsi.map { jr.uzly[it].lat to jr.uzly[it].lon },
                     onVuz = { vybrany = it }, zoom = 13.5,
+                    zastavkyLinek = remember(viditelne, jr) {
+                        val li = viditelne.flatMap { jr.linkyPodleNazvu[it].orEmpty() }.toSet()
+                        jr.trasy.filter { it.linka in li }.flatMap { t -> t.zast.map { jr.zast[it].uzel } }.distinct()
+                    },
                 )
                 val v = vybrany?.let { s.vozy[it] }
                 if (v != null) {
