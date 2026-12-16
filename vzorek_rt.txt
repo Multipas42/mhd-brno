@@ -1,0 +1,176 @@
+gtfs_realtime_version: "2.0"
+incrementality: FULL_DATASET
+timestamp: 1797397220
+
+----
+id: "20210_16060020"
+vehicle {
+  trip {
+    trip_id: "56863"
+  }
+  position {
+    latitude: 49.2170906
+    longitude: 16.7028408
+    bearing: 337
+    speed: 0
+  }
+  current_status: IN_TRANSIT_TO
+  timestamp: 1797397206
+  stop_id: "U01441Z02"
+  vehicle {
+    id: "20210"
+    label: "2021"
+    license_plate: ""
+  }
+}
+
+----
+id: "20211_16060020"
+vehicle {
+  trip {
+    trip_id: "65160"
+  }
+  position {
+    latitude: 49.2170906
+    longitude: 16.7028408
+    bearing: 337
+    speed: 0
+  }
+  current_status: IN_TRANSIT_TO
+  timestamp: 1797397206
+  stop_id: "U01441Z02"
+  vehicle {
+    id: "20211"
+    label: "2021"
+    license_plate: ""
+  }
+}
+
+----
+id: "33050_16060020"
+vehicle {
+  position {
+    latitude: 49.2161
+    longitude: 16.5599613
+    bearing: 22
+    speed: 0
+  }
+  current_status: IN_TRANSIT_TO
+  timestamp: 1797397207
+  stop_id: "U01143Z02"
+  vehicle {
+    id: "33050"
+    label: "3305"
+    license_plate: ""
+  }
+}
+
+----
+id: "33390_16060020"
+vehicle {
+  trip {
+    trip_id: "43447"
+  }
+  position {
+    latitude: 49.1805191
+    longitude: 16.6722012
+    bearing: 135
+    speed: 2
+  }
+  current_status: IN_TRANSIT_TO
+  timestamp: 1797397202
+  stop_id: "U01046Z01"
+  vehicle {
+    id: "33390"
+    label: "3339"
+    license_plate: ""
+  }
+}
+
+----
+id: "36260_16060020"
+vehicle {
+  trip {
+    trip_id: "42717"
+  }
+  position {
+    latitude: 49.2006035
+    longitude: 16.6616058
+    bearing: 270
+    speed: 3
+  }
+  current_status: IN_TRANSIT_TO
+  timestamp: 1797397213
+  stop_id: "U01036Z02"
+  vehicle {
+    id: "36260"
+    label: "3626"
+    license_plate: ""
+  }
+}
+
+----
+id: "70180_16060020"
+vehicle {
+  trip {
+    trip_id: "46606"
+  }
+  position {
+    latitude: 49.2596664
+    longitude: 16.6240559
+    bearing: 225
+    speed: 10
+  }
+  current_status: IN_TRANSIT_TO
+  timestamp: 1797397215
+  stop_id: "U01355Z02"
+  vehicle {
+    id: "70180"
+    label: "7018"
+    license_plate: ""
+  }
+}
+
+----
+id: "70181_16060020"
+vehicle {
+  trip {
+    trip_id: "55943"
+  }
+  position {
+    latitude: 49.2596664
+    longitude: 16.6240559
+    bearing: 225
+    speed: 10
+  }
+  current_status: IN_TRANSIT_TO
+  timestamp: 1797397215
+  stop_id: "U01355Z02"
+  vehicle {
+    id: "70181"
+    label: "7018"
+    license_plate: ""
+  }
+}
+
+----
+id: "70850_16060020"
+vehicle {
+  trip {
+    trip_id: "45576"
+  }
+  position {
+    latitude: 49.166317
+    longitude: 16.6165771
+    bearing: 180
+    speed: 3
+  }
+  current_status: IN_TRANSIT_TO
+  timestamp: 1797397212
+  stop_id: "U01778Z01"
+  vehicle {
+    id: "70850"
+    label: "7085"
+    license_plate: ""
+  }
+}

@@ -1,0 +1,452 @@
+[
+ {
+  "route_id": "L104D99",
+  "agency_id": "99",
+  "route_short_name": "104",
+  "route_long_name": "Brno - Pohořelice - Vlasatice - Hrušovany nad Jevišovkou - Hevlín - Laa an der Thaya",
+  "route_type": "3",
+  "route_color": "00E68C",
+  "route_text_color": ""
+ },
+ {
+  "route_id": "L105D99",
+  "agency_id": "99",
+  "route_short_name": "105",
+  "route_long_name": "Brno - Modřice - Pohořelice - Pasohlávky - Dolní Dunajovice - Mikulov",
+  "route_type": "3",
+  "route_color": "00E68C",
+  "route_text_color": ""
+ },
+ {
+  "route_id": "L106D99",
+  "agency_id": "99",
+  "route_short_name": "106",
+  "route_long_name": "Brno - Slavkov u Brna - Žarošice - Dražůvky - Kyjov",
+  "route_type": "3",
+  "route_color": "00E68C",
+  "route_text_color": ""
+ },
+ {
+  "route_id": "L107D99",
+  "agency_id": "99",
+  "route_short_name": "107",
+  "route_long_name": "Vyškov - Rousínov - Brno",
+  "route_type": "3",
+  "route_color": "00E68C",
+  "route_text_color": ""
+ },
+ {
+  "route_id": "L108D99",
+  "agency_id": "99",
+  "route_short_name": "108",
+  "route_long_name": "Brno - Modřice - Pohořelice - Lechovice - Znojmo",
+  "route_type": "3",
+  "route_color": "00E68C",
+  "route_text_color": ""
+ },
+ {
+  "route_id": "L109D99",
+  "agency_id": "99",
+  "route_short_name": "109",
+  "route_long_name": "Brno - Telnice - Klobouky u Brna - Čejč - Mutěnice - Hodonín",
+  "route_type": "3",
+  "route_color": "00E68C",
+  "route_text_color": ""
+ },
+ {
+  "route_id": "L10D99",
+  "agency_id": "99",
+  "route_short_name": "10",
+  "route_long_name": "Stránská skála - Bystrc, Ečerova",
+  "route_type": "0",
+  "route_color": "A05A2C",
+  "route_text_color": "FFFFFF"
+ },
+ {
+  "route_id": "L110D99",
+  "agency_id": "99",
+  "route_short_name": "S5",
+  "route_long_name": "Kunovice - Uherské Hradiště - Staré Město u Uherského Hradiště",
+  "route_type": "2",
+  "route_color": "800000",
+  "route_text_color": "FFFFFF"
+ },
+ {
+  "route_id": "L120D99",
+  "agency_id": "99",
+  "route_short_name": "S2",
+  "route_long_name": "Vyškov - Holubice - Křenovice - Sokolnice - Brno - Blansko - Skalice nad Svitavou - Letovice",
+  "route_type": "2",
+  "route_color": "800000",
+  "route_text_color": "FFFFFF"
+ },
+ {
+  "route_id": "L121D99",
+  "agency_id": "99",
+  "route_short_name": "S21",
+  "route_long_name": "Boskovice - Skalice nad Svitavou",
+  "route_type": "2",
+  "route_color": "800000",
+  "route_text_color": "FFFFFF"
+ },
+ {
+  "route_id": "L122D99",
+  "agency_id": "99",
+  "route_short_name": "S22",
+  "route_long_name": "Letovice - Březová nad Svitavou",
+  "route_type": "2",
+  "route_color": "800000",
+  "route_text_color": "FFFFFF"
+ },
+ {
+  "route_id": "L123D99",
+  "agency_id": "99",
+  "route_short_name": "R9",
+  "route_long_name": "Tišnov - Kuřim - Brno",
+  "route_type": "2",
+  "route_color": "800000",
+  "route_text_color": "FFFFFF"
+ },
+ {
+  "route_id": "L124D99",
+  "agency_id": "99",
+  "route_short_name": "R11",
+  "route_long_name": "Náměšť nad Oslavou - Brno",
+  "route_type": "2",
+  "route_color": "800000",
+  "route_text_color": "FFFFFF"
+ },
+ {
+  "route_id": "L125D99",
+  "agency_id": "99",
+  "route_short_name": "R19",
+  "route_long_name": "Brno - Blansko - Letovice - Březová nad Svitavou",
+  "route_type": "2",
+  "route_color": "800000",
+  "route_text_color": "FFFFFF"
+ },
+ {
+  "route_id": "L127D99",
+  "agency_id": "99",
+  "route_short_name": "S71",
+  "route_long_name": "Vyškov - Ivanovice na Hané - Nezamyslice",
+  "route_type": "2",
+  "route_color": "800000",
+  "route_text_color": "FFFFFF"
+ },
+ {
+  "route_id": "L128D99",
+  "agency_id": "99",
+  "route_short_name": "S8",
+  "route_long_name": "Znojmo - Hrušovany n.J.-Šanov - Mikulov - Valtice - Břeclav",
+  "route_type": "2",
+  "route_color": "800000",
+  "route_text_color": "FFFFFF"
+ },
+ {
+  "route_id": "L12D99",
+  "agency_id": "99",
+  "route_short_name": "12",
+  "route_long_name": "Technologický park - Komárov",
+  "route_type": "0",
+  "route_color": "00CCFF",
+  "route_text_color": "FFFFFF"
+ },
+ {
+  "route_id": "L130D99",
+  "agency_id": "99",
+  "route_short_name": "S3",
+  "route_long_name": "Křižanov - Tišnov - Brno hl.n. - Vranovice - Šakvice - HustopečeTišnov - Brno hl.n. - Židlochovice",
+  "route_type": "2",
+  "route_color": "800000",
+  "route_text_color": "FFFFFF"
+ },
+ {
+  "route_id": "L131D99",
+  "agency_id": "99",
+  "route_short_name": "S31",
+  "route_long_name": "Rovné-Divišov - Bystřice nad Pernštejnem - Nedvědice - Tišnov",
+  "route_type": "2",
+  "route_color": "800000",
+  "route_text_color": "FFFFFF"
+ },
+ {
+  "route_id": "L132D99",
+  "agency_id": "99",
+  "route_short_name": "S51",
+  "route_long_name": "Šakvice - Břeclav",
+  "route_type": "2",
+  "route_color": "800000",
+  "route_text_color": "FFFFFF"
+ },
+ {
+  "route_id": "L133D99",
+  "agency_id": "99",
+  "route_short_name": "S52",
+  "route_long_name": "Zaječí - Kobylí - Hodonín",
+  "route_type": "2",
+  "route_color": "800000",
+  "route_text_color": "FFFFFF"
+ },
+ {
+  "route_id": "L135D99",
+  "agency_id": "99",
+  "route_short_name": "R13",
+  "route_long_name": "Brno - Břeclav - Hodonín - Moravský Písek - Staré Město u U. H.",
+  "route_type": "2",
+  "route_color": "800000",
+  "route_text_color": "FFFFFF"
+ },
+ {
+  "route_id": "L136D99",
+  "agency_id": "99",
+  "route_short_name": "R50",
+  "route_long_name": "Brno - Břeclav",
+  "route_type": "2",
+  "route_color": "800000",
+  "route_text_color": "E1CB31"
+ },
+ {
+  "route_id": "L137D99",
+  "agency_id": "99",
+  "route_short_name": "S82",
+  "route_long_name": "Znojmo - Šatov - Retz",
+  "route_type": "2",
+  "route_color": "800000",
+  "route_text_color": "FFFFFF"
+ },
+ {
+  "route_id": "L138D99",
+  "agency_id": "99",
+  "route_short_name": "S81",
+  "route_long_name": "Moravské Budějovice - Znojmo",
+  "route_type": "2",
+  "route_color": "800000",
+  "route_text_color": "FFFFFF"
+ },
+ {
+  "route_id": "L139D99",
+  "agency_id": "99",
+  "route_short_name": "S9",
+  "route_long_name": "Břeclav - Staré Město u U. Hradiště",
+  "route_type": "2",
+  "route_color": "800000",
+  "route_text_color": "FFFFFF"
+ },
+ {
+  "route_id": "L140D99",
+  "agency_id": "99",
+  "route_short_name": "S4",
+  "route_long_name": "Zastávka - Rosice - Střelice - Brno",
+  "route_type": "2",
+  "route_color": "800000",
+  "route_text_color": "FFFFFF"
+ },
+ {
+  "route_id": "L141D99",
+  "agency_id": "99",
+  "route_short_name": "S41",
+  "route_long_name": "Hrušovany n.J.-Šanov - Bohutice - Moravský Krumlov - Moravské Bránice - Střelice - BrnoIvančice - Moravské Bránice - Střelice - Brno",
+  "route_type": "2",
+  "route_color": "800000",
+  "route_text_color": "FFFFFF"
+ },
+ {
+  "route_id": "L142D99",
+  "agency_id": "99",
+  "route_short_name": "S42",
+  "route_long_name": "Náměšť nad Oslavou - Rapotice - Zastávka",
+  "route_type": "2",
+  "route_color": "800000",
+  "route_text_color": "FFFFFF"
+ },
+ {
+  "route_id": "L144D99",
+  "agency_id": "99",
+  "route_short_name": "R12",
+  "route_long_name": "Brno - Vyškov - Nezamyslice",
+  "route_type": "2",
+  "route_color": "800000",
+  "route_text_color": "FFFFFF"
+ },
+ {
+  "route_id": "L145D99",
+  "agency_id": "99",
+  "route_short_name": "R54",
+  "route_long_name": "Náměšť nad Oslavou - Brno",
+  "route_type": "2",
+  "route_color": "800000",
+  "route_text_color": "FFFFFF"
+ },
+ {
+  "route_id": "L146D99",
+  "agency_id": "99",
+  "route_short_name": "S6",
+  "route_long_name": "Brno - Šlapanice - Slavkov u Brna - Bučovice - Kyjov - Veselí nad Moravou - Uherské Hradiště - Staré Město u U. H.",
+  "route_type": "2",
+  "route_color": "800000",
+  "route_text_color": "FFFFFF"
+ },
+ {
+  "route_id": "L147D99",
+  "agency_id": "99",
+  "route_short_name": "R8",
+  "route_long_name": "Brno - Vyškov na Moravě",
+  "route_type": "2",
+  "route_color": "800000",
+  "route_text_color": "E1CB31"
+ },
+ {
+  "route_id": "L148D99",
+  "agency_id": "99",
+  "route_short_name": "S61",
+  "route_long_name": "Bzenec - Moravský Písek",
+  "route_type": "2",
+  "route_color": "800000",
+  "route_text_color": "FFFFFF"
+ },
+ {
+  "route_id": "L149D99",
+  "agency_id": "99",
+  "route_short_name": "S91",
+  "route_long_name": "Myjava - Javorník nad Veličkou - Velká nad Veličkou - Veselí nad Moravou - Strážnice - Hodonín",
+  "route_type": "2",
+  "route_color": "800000",
+  "route_text_color": "FFFFFF"
+ },
+ {
+  "route_id": "L151D99",
+  "agency_id": "99",
+  "route_short_name": "151",
+  "route_long_name": "Brno - Šlapanice - Kobylnice - Sokolnice - Měnín - Židlochovice",
+  "route_type": "3",
+  "route_color": "7FFFAA",
+  "route_text_color": ""
+ },
+ {
+  "route_id": "L152D99",
+  "agency_id": "99",
+  "route_short_name": "152",
+  "route_long_name": "Blansko - Lipůvka - Kuřim",
+  "route_type": "3",
+  "route_color": "7FFFAA",
+  "route_text_color": ""
+ },
+ {
+  "route_id": "L153D99",
+  "agency_id": "99",
+  "route_short_name": "153",
+  "route_long_name": "Tišnov - Veverská Bítýška - Zastávka - Zbýšov - Oslavany - Ivančice",
+  "route_type": "3",
+  "route_color": "7FFFAA",
+  "route_text_color": ""
+ },
+ {
+  "route_id": "L154D99",
+  "agency_id": "99",
+  "route_short_name": "154",
+  "route_long_name": "Ivančice - Dolní Kounice - Židlochovice",
+  "route_type": "3",
+  "route_color": "7FFFAA",
+  "route_text_color": ""
+ },
+ {
+  "route_id": "L156D99",
+  "agency_id": "99",
+  "route_short_name": "156",
+  "route_long_name": "Vyškov - Hlubočany - Bohdalice-Pavlovice - Bučovice",
+  "route_type": "3",
+  "route_color": "7FFFAA",
+  "route_text_color": ""
+ },
+ {
+  "route_id": "L157D99",
+  "agency_id": "99",
+  "route_short_name": "157",
+  "route_long_name": "Vyškov - Račice - Bukovinka - Křtiny - Habrůvka - Adamov",
+  "route_type": "3",
+  "route_color": "7FFFAA",
+  "route_text_color": ""
+ },
+ {
+  "route_id": "L158D99",
+  "agency_id": "99",
+  "route_short_name": "158",
+  "route_long_name": "Tavíkovice - Horní Dunajovice - Hostěradice - Miroslav - Jiřice u Miroslavi - Břežany - Hrušovany nad Jevišovkou",
+  "route_type": "3",
+  "route_color": "7FFFAA",
+  "route_text_color": ""
+ },
+ {
+  "route_id": "L159D99",
+  "agency_id": "99",
+  "route_short_name": "159",
+  "route_long_name": "Podivín - Čejkovice - Mutěnice - Dubňany - Ratíškovice - Rohatec",
+  "route_type": "3",
+  "route_color": "7FFFAA",
+  "route_text_color": ""
+ },
+ {
+  "route_id": "L161D99",
+  "agency_id": "99",
+  "route_short_name": "161",
+  "route_long_name": "Brno, Zoologická zahrada - Popůvky - Brno, Nemocnice Bohunice",
+  "route_type": "3",
+  "route_color": "7FFFAA",
+  "route_text_color": ""
+ },
+ {
+  "route_id": "L163D99",
+  "agency_id": "99",
+  "route_short_name": "163",
+  "route_long_name": "Tišnov - Dolní Loučky - Níhov - Velká Bíteš",
+  "route_type": "3",
+  "route_color": "7FFFAA",
+  "route_text_color": ""
+ },
+ {
+  "route_id": "L164D99",
+  "agency_id": "99",
+  "route_short_name": "164",
+  "route_long_name": "Pohořelice - Loděnice - Olbramovice - Moravský Krumlov",
+  "route_type": "3",
+  "route_color": "7FFFAA",
+  "route_text_color": ""
+ },
+ {
+  "route_id": "L165D99",
+  "agency_id": "99",
+  "route_short_name": "165",
+  "route_long_name": "Hustopeče - Vranovice - Pohořelice",
+  "route_type": "3",
+  "route_color": "7FFFAA",
+  "route_text_color": ""
+ },
+ {
+  "route_id": "L166D99",
+  "agency_id": "99",
+  "route_short_name": "166",
+  "route_long_name": "Vyškov - Bohdalice-Pavlovice - Hvězdlice - Nemochovice - Brankovice",
+  "route_type": "3",
+  "route_color": "7FFFAA",
+  "route_text_color": ""
+ },
+ {
+  "route_id": "L167D99",
+  "agency_id": "99",
+  "route_short_name": "167",
+  "route_long_name": "Blansko - Jedovnice - Senetářov - Ruprechtov - Vyškov",
+  "route_type": "3",
+  "route_color": "7FFFAA",
+  "route_text_color": ""
+ },
+ {
+  "route_id": "L171D99",
+  "agency_id": "99",
+  "route_short_name": "xS2",
+  "route_long_name": "NÁHRADNÍ DOPRAVA ZA VLAK Brno - Blansko",
+  "route_type": "3",
+  "route_color": "7FFFAA",
+  "route_text_color": ""
+ }
+]
